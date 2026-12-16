@@ -7,6 +7,7 @@ local defaults={mode="time",timeRate=1,usageRate=1,planCredits=100,planPeriod="d
 for k,v in pairs(defaults) do if db.billing[k]==nil then db.billing[k]=v end end
 local modem=Net.open(); local online={}; local idle={}; local screen="home"; local selected=nil; local page=1
 local APPROOT="/CrystalOS/app_repository"
+local transfers={}
 fs.makeDir(APPROOT)
 local function safeId(s) return type(s)=="string" and s:match("^[a-z0-9%-]+$") and #s<=24 end
 local function readApp(id)
@@ -52,11 +53,32 @@ end
  UI.label(2,5,"Saved in the server app library.",colors.lime)
  sleep(1.2)
 end
+local function sendNextAppLine(id)
+ local t=transfers[id]
+ if not t then return end
+ if t.index>#t.lines then
+  Net.send(id,"app_transfer_end",{id=t.id,total=#t.lines})
+  transfers[id]=nil
+ else
+  Net.send(id,"app_transfer_line",{id=t.id,index=t.index,line=t.lines[t.index]})
+ end
+end
 local function serveApps(id,kind,data)
- if kind=="app_list_request" then Net.send(id,"app_catalog",{apps=listApps()})
+ if kind=="app_list_request" then
+  Net.send(id,"app_catalog",{apps=listApps()})
  elseif kind=="app_install_request" then
   local app=readApp(tostring(data.id or ""))
-  if app then Net.send(id,"app_package",app) else Net.send(id,"app_error",{message="Application not found."}) end
+  if not app then Net.send(id,"app_error",{message="Application not found."}); return end
+  if #app.code>48000 then Net.send(id,"app_error",{message="App source exceeds 48 KB."}); return end
+  local lines={}
+  for line in (app.code.."\\n"):gmatch("(.-)\\n") do lines[#lines+1]=line end
+  transfers[id]={id=app.id,name=app.name,description=app.description,version=app.version,lines=lines,index=1}
+  Net.send(id,"app_transfer_start",{id=app.id,name=app.name,description=app.description,version=app.version,total=#lines})
+ elseif kind=="app_chunk_ack" then
+  local t=transfers[id]
+  if t and data.id==t.id and tonumber(data.index)==t.index then
+   t.index=t.index+1; sendNextAppLine(id)
+  end
  end
 end
 
@@ -83,7 +105,7 @@ local function network(id,kind,data)
  elseif id and kind=="idle" then
   local d=find(id)
   if d and d.approved and (d.credits or 0)>0 then idle[id]=data.active==true; sendStatus(d) end
- elseif id and (kind=="app_list_request" or kind=="app_install_request") then
+ elseif id and (kind=="app_list_request" or kind=="app_install_request" or kind=="app_chunk_ack") then
   local d=find(id)
   if d and d.approved and (d.credits or 0)>0 then serveApps(id,kind,data)
   else Net.send(id,"app_error",{message="Access denied or no credits. Ask the server administrator to authorize this device and add credits."}) end
