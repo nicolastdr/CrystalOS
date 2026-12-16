@@ -1,7 +1,7 @@
 local UI=dofile("/CrystalOS/common/ui.lua")
 local Store=dofile("/CrystalOS/common/storage.lua")
 local Net=dofile("/CrystalOS/common/network.lua")
-local profile=Store.load("/CrystalOS/profile.dat",{role="client",version="0.4.1"})
+local profile=Store.load("/CrystalOS/profile.dat",{role="client",version="0.5.0"})
 local state=Store.load("/CrystalOS/client.dat",{name=os.getComputerLabel() or ("Computer "..os.getComputerID()),serverId=nil,approved=false,credits=0,blocked=true,display="computer"})
 state.display=state.display or "computer"
 state.name=tostring(state.name or ("Computer "..os.getComputerID()))
