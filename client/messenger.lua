@@ -9,9 +9,13 @@ local function run(state,waitMessage)
  local function sync()
   if not state.serverId then return end
   Net.send(state.serverId,"chat_sync",{})
-  local k,d=waitMessage(4)
-  if k=="chat_history" then
-   messages=d.messages or messages; groups=d.groups or groups; state.code=d.code or state.code; save()
+  local deadline=os.clock()+4
+  while os.clock()<deadline do
+   local k,d=waitMessage(math.max(1,deadline-os.clock()))
+   if k=="chat_history" then
+    messages=d.messages or messages; groups=d.groups or groups; state.code=d.code or state.code; save(); return
+   elseif k=="chat_message" and type(d)=="table" then messages[#messages+1]=d; save() end
+   if not k then break end
   end
  end
  local function stickerEditor()
@@ -33,6 +37,7 @@ local function run(state,waitMessage)
  local function showChat(target,group)
   sync()
   while true do
+   sync()
    local w,h=UI.frame(group and "GROUP CHAT" or "CHAT",target)
    local visible={}
    for _,m in ipairs(messages) do
@@ -41,8 +46,8 @@ local function run(state,waitMessage)
    end
    local start=math.max(1,#visible-math.max(1,h-10)+1)
    for i=start,#visible do
-    local m=visible[i]; local txt=(m.name or m.from)..": "..tostring(m.text or (m.sticker and "[STICKER]") or "")
-    UI.label(2,4+(i-start),txt,m.from==state.code and colors.lime or colors.white)
+    local m=visible[i]; local txt=(m.name or m.from)..": "..tostring(m.text or (m.sticker and m.sticker.text and "[STICKER] "..m.sticker.text) or "[STICKER]")
+    UI.label(2,4+(i-start),txt,m.sticker and m.sticker.color or (m.from==state.code and colors.lime or colors.white))
    end
    local b={
     UI.button(2,h-3,12,"MESSAGE","send",colors.blue,1),
