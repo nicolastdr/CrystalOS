@@ -91,7 +91,7 @@ local function protectedPullEvent(filter)
 end
 os.pullEventRaw=protectedPullEvent
 os.pullEvent=protectedPullEvent
-local launch="/CrystalOS/${launchRole}/main.lua"
+local launch="/CrystalOS/]]..launchRole..[[/main.lua"
 while true do
  local ok,err=pcall(shell.run,launch)
  if not ok then
