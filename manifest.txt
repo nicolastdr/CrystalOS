@@ -1,4 +1,4 @@
-0.7.0
+0.7.1
 common/ui.lua
 common/storage.lua
 common/network.lua
