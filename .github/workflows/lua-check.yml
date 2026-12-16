@@ -1,0 +1,15 @@
+name: Lua syntax validation
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Lua 5.2
+        run: sudo apt-get update && sudo apt-get install -y lua5.2
+      - name: Validate Lua files
+        run: find . -name '*.lua' -print0 | xargs -0 -n1 luac5.2 -p
