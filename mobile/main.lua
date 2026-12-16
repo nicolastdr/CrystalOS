@@ -14,6 +14,10 @@ local function clockText()
  local minute=math.floor((t-math.floor(t))*60)
  return string.format("%02d:%02d",hour,minute)
 end
+local function sendIdle(active)
+ if not modem then return end
+ if state.serverId then Net.send(state.serverId,"idle",{active=active}) else Net.broadcast("idle",{active=active}) end
+end
 local function hello()
  if modem then
   local p={name=state.name,version=profile.version,deviceType="mobile"}
@@ -41,7 +45,7 @@ local function netLoop()
    modem=Net.open()
    if modem and os.clock()-(state.lastHello or 0)>=1 then hello(); state.lastHello=os.clock() end
    if os.clock()-lastStatus>3 then state.blocked=true end
-   if modem then Net.send(state.serverId or 0,"idle",{active=locked}) end
+   if modem then sendIdle(locked) end
    timer=os.startTimer(0.5)
   elseif e=="peripheral_detach" then
    if a==modem then modem=nil; state.blocked=true; lastStatus=0 end
@@ -98,7 +102,7 @@ local function clockScreen()
    elseif e=="mouse_click" or e=="monitor_touch" then locked=false; break end
   end
  end
- if modem then Net.send(state.serverId or 0,"idle",{active=false}) end
+ if modem then sendIdle(false) end
 end
 local function runPhone()
  UI.animate()
