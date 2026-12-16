@@ -45,7 +45,7 @@ local function houseCheck()
  local counts=inventory()
  local total=0; for _,v in pairs(counts) do total=total+v end
  -- Starter blueprint uses any solid blocks; the first 50 blocks are used as structure.
- return {ready=total>=50,items=counts,total=total,required=50}
+ return {ready=total>=25,items=counts,total=total,required=25}
 end
 local function houseBuild()
  -- Simple 5x5 starter shell. Turtle starts on the front-door block, facing outward.
