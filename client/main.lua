@@ -9,7 +9,6 @@ state.credits=tonumber(state.credits) or 0
 local modem=Net.open()
 local Runtime=dofile("/CrystalOS/client/runtime.lua")
 local INSTALLED="/CrystalOS/installed_apps"
-state.turtles=state.turtles or {}
 fs.makeDir(INSTALLED)
 state.homeApps=state.homeApps or {}
 local USER="/CrystalOS/arquivos do usuario"
@@ -43,15 +42,11 @@ local function watchdog()
   local e,a,b,c=os.pullEventRaw()
   if e=="rednet_message" then
    local id,msg=a,b
-   if c=="crystal_turtles_v1" and type(msg)=="table" then
-    if msg.kind=="hello" then state.turtles[id]={id=id,name=(msg.data or {}).name or ("Turtle "..id),fuel=(msg.data or {}).fuel or "?",busy=(msg.data or {}).busy==true,last=os.clock()} end
-    os.queueEvent("crystal_turtle_message",id,msg)
-   elseif type(msg)=="table" and msg.channel==Net.channel then
+   if type(msg)=="table" and msg.channel==Net.channel then
     if msg.kind=="status" and type(msg.data)=="table" then applyStatus(id,msg.data)
     elseif msg.kind=="chat_history" or msg.kind=="chat_message" or msg.kind=="chat_groups" or msg.kind=="chat_contacts" or msg.kind=="chat_error" or msg.kind=="chat_ack" or msg.kind=="store_reply" or msg.kind=="app_catalog" or msg.kind=="app_error" then os.queueEvent("crystal_app_message",msg.kind,msg.data or {}) end
    end
   elseif e=="timer" and a==timer then
-   for id,t in pairs(state.turtles) do if os.clock()-(t.last or 0)>8 then state.turtles[id]=nil end end
    if os.clock()-lastHello>=1 then
     modem=Net.open()
     if modem then sendHello() end
@@ -107,23 +102,64 @@ local function fileManager()
  local current=USER
  local rootPath=USER
  local page=1
+ local copySource=nil
+ local copyName=nil
+ local function uniqueCopyName(folder,name)
+  local suffix=" - copy"
+  local candidate=name..suffix
+  local n=2
+  while fs.exists(fs.combine(folder,candidate)) do
+   candidate=name..suffix.." "..n
+   n=n+1
+  end
+  return candidate
+ end
+ local function copyInto(folder)
+  if not copySource or not fs.exists(copySource) then
+   copySource=nil; copyName=nil
+   waitBack("COPY ERROR",{"The original item no longer exists."})
+   return
+  end
+  if fs.isDir(copySource) and (folder==copySource or folder:sub(1,#copySource+1)==copySource.."/") then
+   waitBack("INVALID DESTINATION",{"A folder cannot be copied into itself or one of its subfolders."})
+   return
+  end
+  local target=fs.combine(folder,uniqueCopyName(folder,copyName))
+  local ok,err=pcall(fs.copy,copySource,target)
+  if ok then
+   waitBack("DUPLICATED",{"Created: "..fs.getName(target)})
+   copySource=nil; copyName=nil
+  else
+   waitBack("COPY ERROR",{tostring(err)})
+  end
+ end
  while true do
   if not fs.exists(current) or not fs.isDir(current) then current=USER; rootPath=USER; page=1 end
-  local w,h=UI.frame("MY FILES","PERSONAL")
+  local w,h=UI.frame("MY FILES",copySource and "SELECT COPY DESTINATION" or "PERSONAL")
   UI.label(2,4,"/ "..(current==USER and "My files" or current==rootPath and "Floppy disk" or current),colors.cyan)
+  if copySource then
+   UI.label(2,5,"COPY: "..copyName.."  - choose a folder below or this folder.",colors.orange)
+  end
   local items=fs.list(current); table.sort(items)
   local buttons={}
   buttons[#buttons+1]=UI.button(math.max(2,w-12),4,10,"DISKS","disks",colors.teal,1)
-  local per=math.max(1,math.min(5,math.floor((h-12)/3)))
+  if copySource then buttons[#buttons+1]=UI.button(math.max(2,w-24),6,12,"COPY HERE","copyhere",colors.green,1) end
+  local per=math.max(1,math.min(5,math.floor((h-13)/3)))
   local pages=math.max(1,math.ceil(#items/per)); page=math.max(1,math.min(page,pages))
   local first=(page-1)*per+1
   for i=first,math.min(#items,first+per-1) do
-   local name=items[i]; local path=fs.combine(current,name); local y=6+(i-first)*3
-   local prefix=fs.isDir(path) and "[FOLDER] " or "[FILE] "
-   UI.label(2,y,prefix..name,fs.isDir(path) and colors.yellow or colors.white)
-   buttons[#buttons+1]=UI.button(math.max(2,w-29),y,9,"OPEN","open:"..name,colors.blue,2)
-   buttons[#buttons+1]=UI.button(math.max(12,w-19),y,8,"RENAME","rename:"..name,colors.orange,2)
-   buttons[#buttons+1]=UI.button(math.max(21,w-10),y,8,"DELETE","delete:"..name,colors.red,2)
+   local name=items[i]; local path=fs.combine(current,name); local y=7+(i-first)*3
+   local isDir=fs.isDir(path)
+   local prefix=isDir and "[FOLDER] " or "[FILE] "
+   UI.label(2,y,prefix..name,isDir and colors.yellow or colors.white)
+   if copySource and isDir then
+    buttons[#buttons+1]=UI.button(math.max(2,w-16),y,14,"COPY TO","dest:"..name,colors.green,2)
+    buttons[#buttons+1]=UI.button(math.max(2,w-29),y,11,"OPEN","open:"..name,colors.blue,2)
+   else
+    buttons[#buttons+1]=UI.button(math.max(2,w-29),y,9,"OPEN","open:"..name,colors.blue,2)
+    buttons[#buttons+1]=UI.button(math.max(12,w-19),y,8,"RENAME","rename:"..name,colors.orange,2)
+    buttons[#buttons+1]=UI.button(math.max(21,w-10),y,8,"DELETE","delete:"..name,colors.red,2)
+   end
   end
   UI.label(2,h-5,"PAGE "..page.." / "..pages.."   ITEMS "..#items,colors.lightGray)
   buttons[#buttons+1]=UI.button(2,h-3,9,"NEW FILE","newfile",colors.green,2)
@@ -132,7 +168,8 @@ local function fileManager()
   buttons[#buttons+1]=UI.button(33,h-3,8,"NEXT","next",colors.gray,2)
   buttons[#buttons+1]=UI.button(math.max(2,w-10),h-3,8,current==USER and "BACK" or "UP",current==USER and "back" or "up",colors.gray,2)
   local action=UI.click(buttons)
-  if action=="back" then return
+  if action=="back" then
+   if copySource then copySource=nil; copyName=nil else return end
   elseif action=="up" then
    if current==rootPath then current=USER; rootPath=USER
    else
@@ -144,8 +181,7 @@ local function fileManager()
    local choices={}
    local dw,dh=UI.frame("CONNECTED DISK DRIVES","FLOPPY STORAGE")
    UI.label(2,4,"Select a mounted disk or return to My Files.",colors.lightGray)
-   local opts={}
-   opts[#opts+1]=UI.button(2,6,math.max(12,dw-4),"MY FILES","myfiles",colors.blue,2)
+   local opts={UI.button(2,6,math.max(12,dw-4),"MY FILES","myfiles",colors.blue,2)}
    local y=9
    for _,side in ipairs(peripheral.getNames()) do
     if peripheral.getType(side)=="drive" then
@@ -153,8 +189,7 @@ local function fileManager()
      if ok and present then
       local mok,mount=pcall(peripheral.call,side,"getMountPath")
       if mok and type(mount)=="string" and fs.exists(mount) then
-       local label=side.."  ("..mount..")"
-       opts[#opts+1]=UI.button(2,y,math.max(12,dw-4),label,"disk:"..side,colors.green,2)
+       opts[#opts+1]=UI.button(2,y,math.max(12,dw-4),side.." ("..mount..")","disk:"..side,colors.green,2)
        choices[side]=mount; y=y+3
       end
      end
@@ -165,9 +200,14 @@ local function fileManager()
    local pick=UI.click(opts)
    if pick=="myfiles" then current=USER; rootPath=USER; page=1
    elseif type(pick)=="string" and pick:sub(1,5)=="disk:" then
-    local side=pick:sub(6); local mount=choices[side]
+    local mount=choices[pick:sub(6)]
     if mount and fs.exists(mount) then current=mount; rootPath=mount; page=1 end
    end
+  elseif action=="copyhere" and copySource then
+   copyInto(current)
+  elseif type(action)=="string" and action:sub(1,5)=="dest:" and copySource then
+   local folder=fs.combine(current,action:sub(6))
+   if fs.exists(folder) and fs.isDir(folder) then copyInto(folder) end
   elseif action=="prev" then page=math.max(1,page-1)
   elseif action=="next" then page=math.min(pages,page+1)
   elseif action=="newfile" or action=="newdir" then
@@ -179,45 +219,41 @@ local function fileManager()
     end
    end
   elseif type(action)=="string" and action:sub(1,5)=="open:" then
-   local name=action:sub(6); if safeName(name) then
+   local name=action:sub(6)
+   if safeName(name) then
     local path=fs.combine(current,name)
-    if fs.isDir(path) then current=path; page=1
-    elseif fs.exists(path) then
-     local choice
-     while true do
-      local sw,sh=UI.frame("FILE ACTIONS",name)
-      UI.label(2,4,"Selected file: "..name,colors.cyan)
-      local opts={
-       UI.button(2,7,math.min(20,sw-3),"EDIT FILE","edit",colors.blue,2),
-       UI.button(2,10,math.min(20,sw-3),"VIEW FILE","view",colors.teal,2),
-       UI.button(2,sh-2,math.min(14,sw-3),"BACK","back",colors.gray,2)
-      }
-      choice=UI.click(opts)
-      if choice=="back" then break
-      elseif choice=="edit" then shell.run("edit",path); break
-      elseif choice=="view" then
-       local f=fs.open(path,"r"); local data=f and f.readAll() or ""; if f then f.close() end
-       local vw,vh=UI.frame("FILE PREVIEW",name)
-       local lines={}; for line in (data.."\n"):gmatch("(.-)\n") do lines[#lines+1]=line end
-       local offset=1
-       while true do
-        vw,vh=UI.frame("FILE PREVIEW",name)
-        for n=1,math.min(vh-7,10) do UI.label(2,4+n,lines[offset+n-1] or "",colors.white) end
-        local nav={UI.button(2,vh-2,10,"PREV","prev",colors.gray,2),UI.button(14,vh-2,10,"NEXT","next",colors.blue,2),UI.button(math.max(2,vw-12),vh-2,10,"BACK","back",colors.gray,2)}
-        local a=UI.click(nav); if a=="back" then break elseif a=="prev" then offset=math.max(1,offset- math.max(1,vh-7)) else offset=math.min(math.max(1,#lines),offset+math.max(1,vh-7)) end
-       end
-      end
+    local isDir=fs.exists(path) and fs.isDir(path)
+    while fs.exists(path) do
+     local sw,sh=UI.frame("ITEM ACTIONS",name)
+     UI.label(2,4,(isDir and "Folder: " or "File: ")..name,colors.cyan)
+     local opts={
+      UI.button(2,7,math.min(20,sw-3),isDir and "OPEN FOLDER" or "EDIT FILE",isDir and "openfolder" or "edit",colors.blue,2),
+      UI.button(2,10,math.min(20,sw-3),"DUPLICATE","duplicate",colors.green,2),
+      UI.button(2,13,math.min(20,sw-3),"RENAME","rename",colors.orange,2),
+      UI.button(2,sh-2,math.min(14,sw-3),"BACK","back",colors.gray,2)
+     }
+     local choice=UI.click(opts)
+     if choice=="back" then break
+     elseif choice=="openfolder" and isDir then current=path; page=1; break
+     elseif choice=="edit" and not isDir then shell.run("edit",path); break
+     elseif choice=="duplicate" then copySource=path; copyName=name; break
+     elseif choice=="rename" then
+      local newName=UI.ask("Rename to",name)
+      if safeName(newName) and not fs.exists(fs.combine(current,newName)) then fs.move(path,fs.combine(current,newName)) end
+      break
      end
     end
    end
   elseif type(action)=="string" and action:sub(1,7)=="rename:" then
-   local old=action:sub(8); if safeName(old) then
+   local old=action:sub(8)
+   if safeName(old) then
     local name=UI.ask("Rename to",old)
     if safeName(name) and not fs.exists(fs.combine(current,name)) then fs.move(fs.combine(current,old),fs.combine(current,name)) end
    end
   elseif type(action)=="string" and action:sub(1,7)=="delete:" then
-   local name=action:sub(8); if safeName(name) then
-    local cw,ch=UI.frame("CONFIRM DELETE","WARNING")
+   local name=action:sub(8)
+   if safeName(name) then
+    local _,ch=UI.frame("CONFIRM DELETE","WARNING")
     UI.label(2,5,"Delete "..name.." ?",colors.orange)
     local confirm={UI.button(2,8,14,"DELETE","yes",colors.red,2),UI.button(18,8,14,"CANCEL","no",colors.gray,2)}
     if UI.click(confirm)=="yes" then fs.delete(fs.combine(current,name)) end
@@ -249,18 +285,12 @@ local function installedList()
    out[#out+1]={id=id,name=meta.name or id,description=meta.description or "",version=meta.version or "1.0"}
   end
  end
- if next(state.turtles) then out[#out+1]={id="turtles",name="CRYSTAL TURTLES",description="Connected turtle control",version="1.0",special=true} end
  table.sort(out,function(a,b) return a.name:lower()<b.name:lower() end)
  return out
 end
 local function runInstalled(id)
- local path
- if id=="turtles" then
-  path="/CrystalOS/client/turtle_app.lua"
- else
-  local base=fs.combine(INSTALLED,id)
-  path=base.."/main.lua"
- end
+ local base=fs.combine(INSTALLED,id)
+ local path=base.."/main.lua"
  if not fs.exists(path) then waitBack("APP ERROR",{"Application file was not found."}); return end
  local f=fs.open(path,"r")
  if not f then waitBack("APP ERROR",{"Could not read application file."}); return end
@@ -294,7 +324,7 @@ local function appDrawer()
   local per=math.max(1,math.min(5,math.floor((h-9)/3)))
   for i=1,math.min(#list,per) do
    local a=list[i]; local y=6+(i-1)*3
-   UI.label(2,y,a.name,a.special and colors.lime or colors.white)
+   UI.label(2,y,a.name,colors.white)
    buttons[#buttons+1]=UI.button(math.max(2,w-25),y,10,"OPEN","open:"..a.id,colors.blue,2)
    local pinned=false; for _,v in ipairs(state.homeApps) do if v==a.id then pinned=true end end
    buttons[#buttons+1]=UI.button(math.max(13,w-14),y,12,pinned and "REMOVE" or "ADD HOME",pinned and ("unpin:"..a.id) or ("pin:"..a.id),pinned and colors.gray or colors.green,2)
