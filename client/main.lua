@@ -249,7 +249,6 @@ local function appDrawer()
    buttons[#buttons+1]=UI.button(math.max(13,w-14),y,12,pinned and "REMOVE" or "ADD HOME",pinned and ("unpin:"..a.id) or ("pin:"..a.id),pinned and colors.gray or colors.green,2)
   end
   buttons[#buttons+1]=UI.button(2,h-2,14,"APP STORE","store",colors.purple,2)
-  buttons[#buttons+1]=UI.button(18,h-2,12,"CHAT","chat",colors.teal,2)
   buttons[#buttons+1]=UI.button(math.max(31,w-12),h-2,10,"BACK","back",colors.gray,2)
   local a=UI.click(buttons)
   if a=="back" then return
