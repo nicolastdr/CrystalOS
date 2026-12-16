@@ -85,12 +85,6 @@ local ok,err=pcall(function()
  write("Previous version: "..oldVersion)
 
  writeFile(ROOT.."/install_backup_info.txt","Previous version: "..oldVersion.."\nUpgrade: "..VERSION.."\n")
- -- Preserve personal files and device/server settings.
- local managed={ROOT.."/common",ROOT.."/client",ROOT.."/server",ROOT.."/mobile",ROOT.."/apps",ROOT.."/system",ROOT.."/desktop",ROOT.."/old"}
- for _,p in ipairs(managed) do if fs.exists(p) then fs.delete(p) end end
- fs.makeDir(ROOT); fs.makeDir(ROOT.."/common"); fs.makeDir(ROOT.."/client"); fs.makeDir(ROOT.."/server")
- fs.makeDir(ROOT.."/apps"); fs.makeDir(ROOT.."/arquivos do usuario")
-
  local manifest=fetch("manifest.txt")
  local paths={}
  local first=true
@@ -107,14 +101,29 @@ local ok,err=pcall(function()
  end
 
  local count=0
- for _,p in ipairs(paths) do if include(p) then count=count+1 end end
- local done=0
+ local downloads={}
  for _,p in ipairs(paths) do
   if include(p) then
+   count=count+1
+   term.setCursorPos(2,7); term.setTextColor(colors.white); term.clearLine()
+   write("Downloading "..p.." "..count)
+   downloads[p]=fetch(p)
+  end
+ end
+
+ -- Preserve personal files and device/server settings.
+ local managed={ROOT.."/common",ROOT.."/client",ROOT.."/server",ROOT.."/mobile",ROOT.."/apps",ROOT.."/system",ROOT.."/desktop",ROOT.."/old"}
+ for _,p in ipairs(managed) do if fs.exists(p) then fs.delete(p) end end
+ fs.makeDir(ROOT); fs.makeDir(ROOT.."/common"); fs.makeDir(ROOT.."/client"); fs.makeDir(ROOT.."/server")
+ fs.makeDir(ROOT.."/apps"); fs.makeDir(ROOT.."/arquivos do usuario")
+
+ local done=0
+ for _,p in ipairs(paths) do
+  if downloads[p] then
    done=done+1
    term.setCursorPos(2,7); term.setTextColor(colors.white); term.clearLine()
    write("Installing "..p.." "..done.."/"..count)
-   writeFile(ROOT.."/"..p,fetch(p))
+   writeFile(ROOT.."/"..p,downloads[p])
   end
  end
 
