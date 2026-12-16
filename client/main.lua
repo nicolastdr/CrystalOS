@@ -58,7 +58,7 @@ while true do
   buttons[#buttons+1]=UI.button(3,h-4,20,"Atualizar conexão","refresh",colors.gray)
   buttons[#buttons+1]=UI.button(25,h-4,14,"Desligar","exit",colors.red)
   local action=UI.click(buttons)
-  if action=="apps" then apps()
+  if action=="apps" then\n    if state.serverId then Net.send(state.serverId,"usage",{}) end\n    apps()
   elseif action=="refresh" then refresh()
   elseif action=="exit" then term.setBackgroundColor(colors.black); term.clear(); return end
 end
