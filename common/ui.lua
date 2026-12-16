@@ -1,59 +1,66 @@
-local U = {}
-local function fill(x,y,w,h,bg)
-  term.setBackgroundColor(bg)
-  for row=y,y+h-1 do term.setCursorPos(x,row); write(string.rep(" ", math.max(0,w))) end
+local U={}
+local function clamp(v,a,b) return math.max(a,math.min(v,b)) end
+local function fit(s,n)
+  s=tostring(s or "")
+  if #s>n then return s:sub(1,math.max(0,n-3)).."..." end
+  return s
 end
-function U.frame(title, subtitle)
-  local w,h = term.getSize()
+local function fill(x,y,w,h,bg)
+  local tw,th=term.getSize()
+  x=clamp(x,1,tw); y=clamp(y,1,th)
+  w=math.max(0,math.min(w,tw-x+1)); h=math.max(0,math.min(h,th-y+1))
+  term.setBackgroundColor(bg)
+  for row=y,y+h-1 do term.setCursorPos(x,row); write(string.rep(" ",w)) end
+end
+function U.frame(title,subtitle)
+  local w,h=term.getSize()
   term.setBackgroundColor(colors.black); term.clear()
   fill(1,1,w,3,colors.gray)
-  term.setCursorPos(2,1); term.setTextColor(colors.cyan); write("◆ CRYSTAL")
-  term.setCursorPos(2,2); term.setTextColor(colors.white); write(title)
-  if subtitle then term.setCursorPos(math.max(2,w-#subtitle-1),2); write(subtitle) end
+  term.setCursorPos(2,1); term.setTextColor(colors.cyan); write("CRYSTAL OS")
+  term.setCursorPos(2,2); term.setTextColor(colors.white); write(fit(title,w-4))
+  if subtitle and w>#subtitle+5 then term.setCursorPos(w-#subtitle-1,2); write(subtitle) end
   term.setTextColor(colors.white); term.setBackgroundColor(colors.black)
   return w,h
 end
 function U.button(x,y,w,label,action,color)
-  local bg=color or colors.blue
-  fill(x,y,w,3,bg)
-  local text = "[" .. label .. "]"
-  term.setCursorPos(x+math.max(0,math.floor((w-#text)/2)),y+1)
-  term.setTextColor(colors.white); term.setBackgroundColor(bg); write(text)
-  return {x=x,y=y,w=w,h=3,action=action}
+  local tw,th=term.getSize()
+  x=clamp(math.floor(x),1,tw); y=clamp(math.floor(y),1,th)
+  w=clamp(math.floor(w),1,tw-x+1)
+  local h=math.min(3,th-y+1); local bg=color or colors.blue
+  fill(x,y,w,h,bg)
+  local text=fit(label,math.max(1,w-2))
+  local tx=x+math.max(0,math.floor((w-#text)/2))
+  local ty=y+math.floor((h-1)/2)
+  term.setCursorPos(tx,ty); term.setTextColor(colors.white); term.setBackgroundColor(bg); write(text)
+  return {x=x,y=y,w=w,h=h,action=action}
 end
 function U.label(x,y,s,color)
-  term.setCursorPos(x,y); term.setTextColor(color or colors.white); term.setBackgroundColor(colors.black); write(s)
+  local w,h=term.getSize()
+  if y<1 or y>h or x<1 or x>w then return end
+  term.setCursorPos(x,y); term.setTextColor(color or colors.white); term.setBackgroundColor(colors.black)
+  write(fit(s,w-x+1))
 end
--- Returns the action associated with the button at terminal coordinates.
 function U.hit(buttons,x,y)
   if type(buttons)~="table" or type(x)~="number" or type(y)~="number" then return nil end
-  for _,v in ipairs(buttons) do
-    if type(v)=="table" and type(v.x)=="number" and type(v.y)=="number"
-      and type(v.w)=="number" and type(v.h)=="number"
-      and x>=v.x and x<v.x+v.w and y>=v.y and y<v.y+v.h then
-      return v.action
-    end
+  for _,b in ipairs(buttons) do
+    if type(b)=="table" and x>=b.x and x<b.x+b.w and y>=b.y and y<b.y+b.h then return b.action end
   end
-  return nil
 end
 function U.click(buttons)
   while true do
-    local e,a,b,c = os.pullEvent()
+    local e,a,b,c=os.pullEvent()
     local x,y
-    if e=="mouse_click" then x,y=b,c
-    elseif e=="monitor_touch" then x,y=b,c end
-    if x and y then
-      local action=U.hit(buttons,x,y)
-      if action~=nil then return action end
-    end
+    if e=="mouse_click" then x,y=b,c elseif e=="monitor_touch" then x,y=b,c end
+    if x and y then local action=U.hit(buttons,x,y); if action~=nil then return action end end
   end
 end
-function U.ask(prompt, default)
+function U.ask(prompt,default)
+  local w,h=term.getSize()
   term.setBackgroundColor(colors.black); term.setTextColor(colors.white)
-  term.setCursorPos(2, select(2,term.getSize())-1); term.clearLine()
-  write(prompt .. " [" .. tostring(default or "") .. "]: ")
-  local v = read()
-  if v == "" then return default end
+  term.setCursorPos(2,math.max(1,h-1)); term.clearLine()
+  write(fit(prompt,w-4).." ["..tostring(default or "").."]: ")
+  local v=read()
+  if v=="" then return default end
   return v
 end
 return U
