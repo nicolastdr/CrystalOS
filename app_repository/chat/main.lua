@@ -16,9 +16,26 @@ return function(crystal)
   if r then contacts=r.contacts or {}; code=r.code or code end
  end
  local function showError()
+  local message=tostring(lastError or "Unknown error")
   local w,h=ui.frame("CHAT ERROR","MESSAGE NOT SENT")
-  ui.label(2,4,lastError or "Unknown error",colors.red)
-  ui.click({ui.button(2,h-2,math.min(16,w-3),"OK","ok",colors.gray,2)})
+  local width=math.max(12,w-4); local lines={}
+  for word in message:gmatch("%S+") do
+   local n=#lines
+   if n==0 or #lines[n]+#word+1>width then lines[#lines+1]=word
+   else lines[n]=lines[n].." "..word end
+  end
+  local page=1; local per=math.max(1,h-8)
+  while true do
+   w,h=ui.frame("CHAT ERROR","MESSAGE NOT SENT")
+   local pages=math.max(1,math.ceil(#lines/per)); page=math.min(page,pages)
+   for i=(page-1)*per+1,math.min(#lines,page*per) do ui.label(2,4+i-(page-1)*per,lines[i],colors.red) end
+   local buttons={}
+   buttons[#buttons+1]=ui.button(2,h-2,10,"PREV","prev",colors.gray,1)
+   buttons[#buttons+1]=ui.button(14,h-2,10,"NEXT","next",colors.blue,1)
+   buttons[#buttons+1]=ui.button(math.max(2,w-12),h-2,10,"CLOSE","close",colors.gray,1)
+   local a=ui.click(buttons)
+   if a=="close" then return elseif a=="prev" then page=math.max(1,page-1) elseif a=="next" then page=math.min(pages,page+1) end
+  end
  end
  local function conversation(target,name)
   while true do
