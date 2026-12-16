@@ -361,7 +361,10 @@ while true do
   buttons[#buttons+1]=UI.button(2+(i-1)*math.max(10,math.floor((w-4)/3)),13,math.max(9,math.floor((w-6)/3)),meta.name or id,"homeapp:"..id,colors.teal,2)
  end
  local action=UI.click(buttons)
- if action=="drawer" then appDrawer()
+ if action=="reconnect" then
+  state.serverId=nil; state.approved=false; state.blocked=true; lastStatus=0
+  modem=Net.open(); lastHello=0; sendHello(); save()
+ elseif action=="drawer" then appDrawer()
  elseif type(action)=="string" and action:match("^homeapp:") then runInstalled(action:sub(9))
  elseif action=="files" then appOpen("files"); fileManager()
  elseif action=="info" then appOpen("info"); infoApp()
