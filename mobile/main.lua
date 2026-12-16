@@ -136,7 +136,10 @@ local function runPhone()
   buttons[#buttons+1]=UI.button(2,16,math.max(10,w-3),"SYSTEM INFO","info",colors.purple,2)
   buttons[#buttons+1]=UI.button(2,h-2,math.min(12,w-3),"POWER","power",colors.red,1)
   local action=UI.click(buttons)
-  if action=="power" then clockScreen()
+  if action=="reconnect" then
+   state.serverId=nil; state.approved=false; state.blocked=true; approved=false; credits=0; lastStatus=0
+   modem=Net.open(); lastHello=0; hello(); lastHello=os.clock(); save()
+  elseif action=="power" then clockScreen()
   elseif action=="apps" or action=="chat" then
    if state.blocked or not state.approved or lastStatus==0 or os.clock()-lastStatus>3 then
     waitAction("ACCESS BLOCKED","SERVER",{"This phone needs server authorization."},{UI.button(2,h-2,12,"BACK","back",colors.gray,1)})
