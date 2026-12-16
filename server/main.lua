@@ -38,8 +38,8 @@ local function billingTick()
  local now=os.epoch("utc")
  for _,d in ipairs(db.devices) do
   local r=deviceRules(d)
-  if d.approved and (d.credits or 0)>0 then
-   if r.mode=="time" and online[d.id] and os.clock()-online[d.id]<8 then
+  if d.approved then
+   if r.mode=="time" and (d.credits or 0)>0 and online[d.id] and os.clock()-online[d.id]<8 then
     local last=d.lastCharge or now; local elapsed=math.max(0,math.min(2,(now-last)/1000))
     d.credits=math.max(0,d.credits-(tonumber(r.timeRate) or 0)*elapsed/60); d.lastCharge=now; sendStatus(d)
    elseif r.mode=="plan" then
@@ -81,12 +81,9 @@ local function draw()
   UI.label(2,4,d.name.."   ID "..d.id,colors.cyan)
   UI.label(2,5,"ACCESS: "..(d.approved and "AUTHORIZED" or "NOT AUTHORIZED"))
   UI.label(2,6,"CREDITS: "..string.format("%.2f",d.credits or 0),colors.yellow)
-  UI.label(2,8,"BILLING MODE: "..string.upper(r.mode),colors.lightBlue)
-  UI.label(2,9,"TIME RATE: "..r.timeRate.." credits/min")
-  UI.label(2,10,"USAGE RATE: "..r.usageRate.." credits/app open")
-  UI.label(2,11,"PLAN: "..r.planCredits.." credits / "..r.planPeriod)
-  buttons[#buttons+1]=UI.button(2,9,18,d.approved and "REVOKE ACCESS" or "AUTHORIZE","toggle",d.approved and colors.red or colors.green)
-  buttons[#buttons+1]=UI.button(22,9,18,"ADD CREDITS","add",colors.blue)
+  UI.label(2,8,"BILLING: "..string.upper(r.mode),colors.lightBlue)
+  buttons[#buttons+1]=UI.button(2,10,18,d.approved and "REVOKE ACCESS" or "AUTHORIZE","toggle",d.approved and colors.red or colors.green)
+  buttons[#buttons+1]=UI.button(22,10,18,"ADD CREDITS","add",colors.blue)
   buttons[#buttons+1]=UI.button(2,13,18,"SET BALANCE","set",colors.orange)
   buttons[#buttons+1]=UI.button(22,13,18,"BILLING SETTINGS","billing",colors.purple)
   buttons[#buttons+1]=UI.button(2,h-3,14,"BACK","back",colors.gray)
@@ -99,8 +96,8 @@ local function draw()
   buttons[#buttons+1]=UI.button(2,8,math.min(15,w-3),"TIME","mode:time",r.mode=="time" and colors.green or colors.blue)
   buttons[#buttons+1]=UI.button(19,8,math.min(17,w-20),"USAGE","mode:usage",r.mode=="usage" and colors.green or colors.purple)
   buttons[#buttons+1]=UI.button(2,12,math.min(15,w-3),"PLAN","mode:plan",r.mode=="plan" and colors.green or colors.orange)
-  UI.label(2,16,"TIME RATE: "..r.timeRate.."  |  USAGE: "..r.usageRate)
-  UI.label(2,17,"PLAN: "..r.planCredits.." / "..r.planPeriod)
+  UI.label(2,14,"TIME RATE: "..r.timeRate.."  |  USAGE: "..r.usageRate)
+  UI.label(2,15,"PLAN: "..r.planCredits.." / "..r.planPeriod)
   buttons[#buttons+1]=UI.button(2,h-3,16,"EDIT VALUES","edit",colors.orange)
   buttons[#buttons+1]=UI.button(math.max(20,w-17),h-3,15,"BACK","back",colors.gray)
  end
