@@ -139,7 +139,8 @@ local function run(state,waitMessage)
       end
      end
     end
-   elseif a=="group" then
+   end
+  elseif a=="group" then
    local name=UI.ask("Group name","My group"); local raw=UI.ask("Member codes separated by commas","ABC-DE-123")
    local members={}; if raw then for code in raw:gmatch("[A-Z][A-Z][A-Z]%-%w%w%-%d%d%d") do members[#members+1]=code end end
    if name and #members>0 then
