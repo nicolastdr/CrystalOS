@@ -21,7 +21,7 @@ while not choice do
   term.setCursorPos(3,7); term.setBackgroundColor(colors.blue); write("       CLIENTE       ")
   term.setCursorPos(27,7); term.setBackgroundColor(colors.orange); write("       SERVIDOR      ")
   term.setBackgroundColor(colors.black); term.setTextColor(colors.gray)
-  term.setCursorPos(2,10); print("Clique em uma das opções.")
+  term.setCursorPos(2,10); print("Tap one option.")
   local e,button,x,y=os.pullEvent()
   if e=="mouse_click" and button==1 and y==7 then
     if x>=3 and x<23 then choice="client"
