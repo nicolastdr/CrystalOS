@@ -1,7 +1,6 @@
--- Internal application registry. This directory is managed by Crystal OS.
--- It is intentionally excluded from the client file manager.
+-- Internal application registry. Managed by Crystal OS.
 return {
- version="0.3.0",
+ version="0.4.1",
  apps={
   {id="files",name="My files",entry="builtin"},
   {id="settings",name="Settings",entry="builtin"},
