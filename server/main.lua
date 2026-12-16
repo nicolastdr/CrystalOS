@@ -70,10 +70,10 @@ end
 local function sendStatus(d)
  if modem then Net.send(d.id,"status",{approved=d.approved==true,credits=d.credits or 0,blocked=not d.approved or (d.credits or 0)<=0}) end
 end
-local function network()
- if not modem then return end
- local id,kind,data=Net.receive(0.01)
- if id and kind=="hello" then
+local function network(id,kind,data)
+ if not modem or not id or type(kind)~="string" then return end
+ data=type(data)=="table" and data or {}
+ if kind=="hello" then
   local d=find(id)
   if not d then
    d={id=id,name=tostring(data.name or ("Computer "..id)),approved=false,credits=0,created=os.epoch("utc"),lastSeen=os.epoch("utc")}
@@ -171,11 +171,15 @@ local function draw()
  return buttons
 end
 while true do
- network(); billingTick()
+ billingTick()
  local buttons=draw()
- os.startTimer(0.25)
  local e,a,x,y=os.pullEvent()
- if e=="mouse_click" or e=="monitor_touch" then
+ if e=="rednet_message" then
+  local sender,msg=a,b
+  if type(msg)=="table" and msg.channel==Net.channel then
+   network(sender,msg.kind,msg.data)
+  end
+ elseif e=="mouse_click" or e=="monitor_touch" then
   local action=UI.hit(buttons,x,y)
   if action=="prev" then page=math.max(1,page-1)
   elseif action=="next" then page=page+1
