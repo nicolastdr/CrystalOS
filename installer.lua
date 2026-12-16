@@ -1,61 +1,80 @@
--- Crystal OS installer 0.3.0
-local VERSION="0.3.0"
+-- Crystal OS installer 0.4.0
+local VERSION="0.4.0"
 local BASE="https://raw.githubusercontent.com/nicolastdr/CrystalOS/main/"
+local ROOT="/CrystalOS"
 local function fetch(path)
-  local response,err=http.get(BASE..path.."?v="..VERSION,nil,true)
-  if not response then error("Download falhou: "..path.." ("..tostring(err)..")") end
-  local data=response.readAll(); response.close(); return data
+ local h,err=http.get(BASE..path.."?"..VERSION,nil,true)
+ if not h then error("Download failed: "..path.." ("..tostring(err)..")") end
+ local data=h.readAll(); h.close(); return data
 end
-local function save(path,data)
-  local dir=fs.getDir(path)
-  if dir~="" and not fs.exists(dir) then fs.makeDir(dir) end
-  local h=assert(fs.open(path,"w"),"Could not write "..path)
-  h.write(data); h.close()
+local function writeFile(path,data)
+ local dir=fs.getDir(path); if dir~="" then fs.makeDir(dir) end
+ local h=assert(fs.open(path,"w"),"Cannot write "..path)
+ h.write(data); h.close()
+end
+local function choose()
+ while true do
+  term.setBackgroundColor(colors.black); term.clear()
+  term.setCursorPos(2,2); term.setTextColor(colors.cyan); write("CRYSTAL OS "..VERSION)
+  term.setCursorPos(2,4); term.setTextColor(colors.white); write("Choose computer role")
+  term.setCursorPos(3,7); term.setBackgroundColor(colors.blue); write("     CLIENT     ")
+  term.setCursorPos(23,7); term.setBackgroundColor(colors.orange); write("     SERVER     ")
+  term.setBackgroundColor(colors.black)
+  local e,b,x,y=os.pullEvent()
+  if (e=="mouse_click" or e=="monitor_touch") and y==7 then
+   if x>=3 and x<19 then return "client" end
+   if x>=23 and x<40 then return "server" end
+  end
+ end
 end
 if not http then printError("Enable HTTP in CC:Tweaked settings."); return end
-local choice
-while not choice do
-  term.setBackgroundColor(colors.black); term.clear()
-  term.setCursorPos(2,2); term.setTextColor(colors.cyan); print("CRYSTAL OS "..VERSION)
-  term.setCursorPos(2,4); term.setTextColor(colors.white); print("Escolha o tipo deste computador:")
-  term.setCursorPos(3,7); term.setBackgroundColor(colors.blue); write("       CLIENTE       ")
-  term.setCursorPos(27,7); term.setBackgroundColor(colors.orange); write("       SERVIDOR      ")
-  term.setBackgroundColor(colors.black); term.setTextColor(colors.gray)
-  term.setCursorPos(2,10); print("Tap one option.")
-  local e,button,x,y=os.pullEvent()
-  if e=="mouse_click" and button==1 and y==7 then
-    if x>=3 and x<23 then choice="client"
-    elseif x>=27 and x<48 then choice="server" end
-  elseif e=="monitor_touch" and y==7 then
-    if x>=3 and x<23 then choice="client"
-    elseif x>=27 and x<48 then choice="server" end
-  end
-end
+local role=choose()
 local ok,err=pcall(function()
-  local manifest=fetch("manifest.txt")
-  local list,first={},true
-  for line in manifest:gmatch("[^\r\n]+") do
-    if first then first=false else list[#list+1]=line end
+ term.setBackgroundColor(colors.black); term.clear()
+ term.setCursorPos(2,2); term.setTextColor(colors.cyan); write("CHECKING EXISTING INSTALLATION")
+ local oldVersion="none"
+ if fs.exists(ROOT.."/profile.dat") then
+  local h=fs.open(ROOT.."/profile.dat","r")
+  if h then local ok2,p=pcall(textutils.unserialize,h.readAll()); h.close(); if ok2 and type(p)=="table" then oldVersion=tostring(p.version or "unknown") end end
+ end
+ term.setCursorPos(2,4); term.setTextColor(colors.white); write("Found version: "..oldVersion)
+ writeFile(ROOT.."/install_backup_info.txt","Previous version: "..oldVersion.."\nUpgrade: "..VERSION.."\n")
+ -- Keep personal files and per-device/server data; remove only obsolete program code.
+ local obsolete={ROOT.."/system",ROOT.."/desktop",ROOT.."/old",ROOT.."/client/legacy.lua",ROOT.."/server/legacy.lua"}
+ for _,p in ipairs(obsolete) do if fs.exists(p) then fs.delete(p) end end
+ fs.makeDir(ROOT); fs.makeDir(ROOT.."/common"); fs.makeDir(ROOT.."/client"); fs.makeDir(ROOT.."/server")
+ fs.makeDir(ROOT.."/apps"); fs.makeDir(ROOT.."/arquivos do usuario")
+ local manifest=fetch("manifest.txt")
+ local paths={}; local first=true
+ for line in manifest:gmatch("[^\r\n]+") do if first then first=false else paths[#paths+1]=line end end
+ local count=0
+ for _,p in ipairs(paths) do
+  if p:match("^common/") or p:match("^apps/") or (role=="client" and p:match("^client/")) or (role=="server" and p:match("^server/")) then count=count+1 end
+ end
+ local done=0
+ for _,p in ipairs(paths) do
+  if p:match("^common/") or p:match("^apps/") or (role=="client" and p:match("^client/")) or (role=="server" and p:match("^server/")) then
+   done=done+1
+   term.setCursorPos(2,7); term.setTextColor(colors.white); term.clearLine(); write("Installing "..p.." "..done.."/"..count)
+   writeFile(ROOT.."/"..p,fetch(p))
   end
-  local wanted={}
-  for _,p in ipairs(list) do
-    if p:match("^common/") or p:match("^apps/") or (choice=="client" and p:match("^client/")) or (choice=="server" and p:match("^server/")) then
-      wanted[#wanted+1]=p
-    end
-  end
-  fs.makeDir("/CrystalOS")
-  fs.makeDir("/CrystalOS/apps")
-  fs.makeDir("/CrystalOS/arquivos do usuario")
-  for i,p in ipairs(wanted) do
-    term.setBackgroundColor(colors.black); term.clear()
-    term.setCursorPos(2,3); term.setTextColor(colors.cyan); print("CRYSTAL OS | ATUALIZANDO "..VERSION)
-    term.setCursorPos(2,6); term.setTextColor(colors.white); write("Baixando "..p.." ("..i.."/"..#wanted..")")
-    save("/CrystalOS/"..p,fetch(p))
-  end
-  save("/CrystalOS/profile.dat",textutils.serialize({role=choice,version=VERSION}))
-  save("/startup.lua",'shell.run("/CrystalOS/'..choice..'/main.lua")\n')
+ end
+ -- Always replace the boot file so stale startup code cannot launch an old OS.
+ writeFile("/startup.lua",'-- Crystal OS managed startup\nshell.run("/CrystalOS/'..role..'/main.lua")\n')
+ writeFile(ROOT.."/profile.dat",textutils.serialize({role=role,version=VERSION}))
+ -- Remove known old root-level Crystal OS launchers; do not touch user files.
+ for _,p in ipairs({"/crystal_installer.lua","/crystal_updater.lua","/CrystalOS_Instalador.zip"}) do
+  if fs.exists(p) then fs.delete(p) end
+ end
 end)
-if not ok then printError(err); print("Update incomplete. Saved data was preserved."); return end
-term.setBackgroundColor(colors.black); term.clear(); term.setCursorPos(2,4)
-print("Crystal OS "..VERSION.." instalado.")
-print("Reinicie o computador.")
+term.setBackgroundColor(colors.black); term.clear(); term.setCursorPos(2,3)
+if ok then
+ term.setTextColor(colors.lime); print("CRYSTAL OS "..VERSION.." INSTALLED")
+ print("Role: "..string.upper(role))
+ print("Personal files and saved data were kept.")
+ print("Restart the computer to start.")
+else
+ term.setTextColor(colors.red); print("INSTALL FAILED")
+ print(tostring(err))
+ print("Existing user data was not intentionally removed.")
+end
