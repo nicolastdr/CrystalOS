@@ -1,4 +1,21 @@
 local UI=dofile("/CrystalOS/common/ui.lua")
+-- Compatibility guard: older installed common/ui.lua versions may not expose hit().
+-- Keep server input working even if an old shared UI module remains on disk.
+if type(UI.hit) ~= "function" then
+  UI.hit = function(buttons, x, y)
+    if type(buttons) ~= "table" or type(x) ~= "number" or type(y) ~= "number" then return nil end
+    for _, item in ipairs(buttons) do
+      if type(item) == "table" and type(item.x) == "number"
+        and type(item.y) == "number" and type(item.w) == "number"
+        and type(item.h) == "number"
+        and x >= item.x and x < item.x + item.w
+        and y >= item.y and y < item.y + item.h then
+        return item.action
+      end
+    end
+    return nil
+  end
+end
 local Store=dofile("/CrystalOS/common/storage.lua")
 local Net=dofile("/CrystalOS/common/network.lua")
 local db=Store.load("/CrystalOS/server.dat",{devices={},billing={mode="time",timeRate=1,usageRate=1,planCredits=100,planPeriod="daily"},lastTick=os.epoch("utc"),nextPlanAt=os.epoch("utc")+86400000})
@@ -143,19 +160,12 @@ while true do
     UI.button(2,14,22,"Salvar dados","save",colors.green),
     UI.button(27,14,22,"Sair","exit",colors.red)
   }
-  local timer=os.startTimer(0.5)
+  os.startTimer(0.5)
   local event,button,x,y=os.pullEvent()
-  if event=="mouse_click" then
-    local a=UI.hit(b,x,y)
-    if a=="devices" then devicesScreen()
-    elseif a=="billing" then billingScreen()
-    elseif a=="save" then save()
-    elseif a=="exit" then save(); term.setBackgroundColor(colors.black); term.clear(); return end
-  elseif event=="monitor_touch" then
-    local a=UI.hit(b,x,y)
-    if a=="devices" then devicesScreen()
-    elseif a=="billing" then billingScreen()
-    elseif a=="save" then save()
-    elseif a=="exit" then save(); return end
-  end
+  local action=nil
+  if event=="mouse_click" or event=="monitor_touch" then action=UI.hit(b,x,y) end
+  if action=="devices" then devicesScreen()
+  elseif action=="billing" then billingScreen()
+  elseif action=="save" then save()
+  elseif action=="exit" then save(); term.setBackgroundColor(colors.black); term.clear(); return end
 end
