@@ -1,4 +1,4 @@
--- Crystal OS installer 0.5.1
+-- Crystal OS installer 0.6.0
 local VERSION="0.5.1"
 local BASE="https://raw.githubusercontent.com/nicolastdr/CrystalOS/main/"
 local ROOT="/CrystalOS"
@@ -17,13 +17,15 @@ local function choose()
   term.setBackgroundColor(colors.black); term.clear()
   term.setCursorPos(2,2); term.setTextColor(colors.cyan); write("CRYSTAL OS "..VERSION)
   term.setCursorPos(2,4); term.setTextColor(colors.white); write("Choose computer role")
-  term.setCursorPos(3,7); term.setBackgroundColor(colors.blue); write("     CLIENT     ")
-  term.setCursorPos(23,7); term.setBackgroundColor(colors.orange); write("     SERVER     ")
+  term.setCursorPos(3,7); term.setBackgroundColor(colors.blue); write(" CLIENT ")
+  term.setCursorPos(20,7); term.setBackgroundColor(colors.orange); write(" SERVER ")
+  term.setCursorPos(37,7); term.setBackgroundColor(colors.purple); write(" MOBILE ")
   term.setBackgroundColor(colors.black)
   local e,b,x,y=os.pullEvent()
   if (e=="mouse_click" or e=="monitor_touch") and y==7 then
-   if x>=3 and x<19 then return "client" end
-   if x>=23 and x<40 then return "server" end
+   if x>=3 and x<12 then return "client" end
+   if x>=20 and x<29 then return "server" end
+   if x>=37 and x<46 then return "mobile" end
   end
  end
 end
@@ -50,18 +52,19 @@ local ok,err=pcall(function()
  for line in manifest:gmatch("[^\r\n]+") do if first then first=false else paths[#paths+1]=line end end
  local count=0
  for _,p in ipairs(paths) do
-  if p:match("^common/") or p:match("^apps/") or (role=="client" and p:match("^client/")) or (role=="server" and p:match("^server/")) then count=count+1 end
+  if p:match("^common/") or p:match("^apps/") or (role=="client" and p:match("^client/")) or (role=="server" and p:match("^server/")) or (role=="mobile" and p:match("^mobile/")) then count=count+1 end
  end
  local done=0
  for _,p in ipairs(paths) do
-  if p:match("^common/") or p:match("^apps/") or (role=="client" and p:match("^client/")) or (role=="server" and p:match("^server/")) then
+  if p:match("^common/") or p:match("^apps/") or (role=="client" and p:match("^client/")) or (role=="server" and p:match("^server/")) or (role=="mobile" and p:match("^mobile/")) then
    done=done+1
    term.setCursorPos(2,7); term.setTextColor(colors.white); term.clearLine(); write("Installing "..p.." "..done.."/"..count)
    writeFile(ROOT.."/"..p,fetch(p))
   end
  end
  -- Always replace the boot file so stale startup code cannot launch an old OS.
- writeFile("/startup.lua",'-- Crystal OS managed startup\nshell.run("/CrystalOS/'..role..'/main.lua")\n')
+ local launchRole=role=="mobile" and "mobile" or role
+ writeFile("/startup.lua",'-- Crystal OS managed startup\nshell.run("/CrystalOS/'..launchRole..'/main.lua")\n')
  writeFile(ROOT.."/profile.dat",textutils.serialize({role=role,version=VERSION}))
  -- Remove known old root-level Crystal OS launchers; do not touch user files.
  for _,p in ipairs({"/crystal_installer.lua","/crystal_updater.lua","/CrystalOS_Instalador.zip"}) do
