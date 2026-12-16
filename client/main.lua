@@ -28,8 +28,11 @@ local function apps()
   buttons[#buttons+1]=UI.button(3,h-4,18,"Voltar","back",colors.gray)
   local action=UI.click(buttons)
   if action=="Arquivos" then
-    UI.frame("Arquivos"); UI.label(2,4,"Arquivos na raiz:")
-    for _,f in ipairs(fs.list("/")) do UI.label(2,5, f); break end
+    local _,hh=UI.frame("Arquivos")
+    local row=4
+    for _,f in ipairs(fs.list("/")) do
+      if row<hh-4 then UI.label(2,row,f); row=row+1 end
+    end
     local p=UI.ask("Nome do arquivo para abrir","")
     if p~="" and fs.exists("/"..p) and not fs.isDir("/"..p) then shell.run("edit","/"..p) end
   elseif action=="Informações" then
@@ -38,7 +41,8 @@ local function apps()
     UI.label(2,6,"Acesso: "..(state.approved and "Autorizado" or "Pendente"))
     UI.label(2,7,"Créditos: "..tostring(state.credits))
     UI.label(2,8,"Servidor: "..tostring(state.serverId or "não vinculado"))
-    UI.button(2,hh-4,18,"Voltar","back",colors.gray); UI.click({{x=2,y=hh-4,w=18,h=3,action="back"}})
+    UI.button(2,hh-4,18,"Voltar","back",colors.gray)
+    UI.click({{x=2,y=hh-4,w=18,h=3,action="back"}})
   elseif action=="Configurações" then
     state.name=UI.ask("Nome deste computador",state.name)
     Store.save("/CrystalOS/client.dat",state); sendHello()
@@ -58,7 +62,9 @@ while true do
   buttons[#buttons+1]=UI.button(3,h-4,20,"Atualizar conexão","refresh",colors.gray)
   buttons[#buttons+1]=UI.button(25,h-4,14,"Desligar","exit",colors.red)
   local action=UI.click(buttons)
-  if action=="apps" then\n    if state.serverId then Net.send(state.serverId,"usage",{}) end\n    apps()
+  if action=="apps" then
+    if state.serverId then Net.send(state.serverId,"usage",{}) end
+    apps()
   elseif action=="refresh" then refresh()
   elseif action=="exit" then term.setBackgroundColor(colors.black); term.clear(); return end
 end
