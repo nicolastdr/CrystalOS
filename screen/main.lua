@@ -19,8 +19,10 @@ local function findMonitor()
   if peripheral.getType(name)=="monitor" then
    local ok,mon=pcall(peripheral.wrap,name)
    if ok and mon then
+    pcall(mon.setTextScale,0.5)
     local w,h=mon.getSize()
-    if w>=16 and h>=24 then return name,mon,w,h end
+    -- Four by three blocks at scale 0.5 provide approximately 28x15 characters.
+    if w>=28 and h>=15 then return name,mon,w,h end
    end
   end
  end
@@ -31,7 +33,7 @@ local function showWaiting()
  term.setCursorPos(2,2); term.setTextColor(colors.cyan); write("CRYSTAL OS - SCREEN MODE")
  term.setCursorPos(2,5); term.setTextColor(colors.orange); write("A compatible monitor is required.")
  term.setCursorPos(2,7); term.setTextColor(colors.lightGray); write("Connect a monitor at least 4 blocks wide")
- term.setCursorPos(2,8); write("and 6 blocks tall.")
+ term.setCursorPos(2,8); write("and 3 blocks tall.")
  term.setCursorPos(2,11); term.setTextColor(colors.gray); write("Waiting for monitor...")
 end
 local function attachMonitor()
@@ -60,7 +62,8 @@ local function keyboard(prompt,default)
   UI.label(2,6,value,colors.white)
   local buttons={}
   local keyRows={ "1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm" }
-  local y=8
+  local compact=h<20
+  local y=compact and 7 or 8
   for _,line in ipairs(keyRows) do
    local count=#line
    local gap=w>=26 and 1 or 0
@@ -70,11 +73,11 @@ local function keyboard(prompt,default)
    for i=1,count do
     local ch=line:sub(i,i)
     if shift and ch:match("%a") then ch=ch:upper() end
-    buttons[#buttons+1]=UI.button(x+(i-1)*(bw+gap),y,bw,ch,"key:"..ch,colors.blue,2)
+    buttons[#buttons+1]=UI.button(x+(i-1)*(bw+gap),y,bw,ch,"key:"..ch,colors.blue,compact and 1 or 2)
    end
-   y=y+3
+   y=y+(compact and 1 or 3)
   end
-  local bottomY=math.min(h-5,y+1)
+  local bottomY=math.min(h-4,y+1)
   if w<24 then
    buttons[#buttons+1]=UI.button(2,bottomY,3,"SH","shift",colors.purple,2)
    buttons[#buttons+1]=UI.button(5,bottomY,5,"SPACE","space",colors.gray,2)
