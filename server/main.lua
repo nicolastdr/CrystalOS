@@ -11,7 +11,7 @@ local transfers={}
 local save,find
 db.ownerMessages=db.ownerMessages or {}
 db.groups=db.groups or {}
-db.codes=db.codes or {}
+db.codes=db.codes or {}; db.nextMessageId=tonumber(db.nextMessageId) or 0
 fs.makeDir(APPROOT)
 local function safeId(s) return type(s)=="string" and s:match("^[a-z0-9%-]+$") and #s<=24 end
 local function readApp(id)
@@ -111,24 +111,35 @@ local function findCode(code)
 end
 local function relayChat(sender,data)
  local from=find(sender); if not from then return end
- local packet={from=from.code,name=from.name,text=tostring(data.text or ""):sub(1,300),to=data.to,sticker=data.sticker,group=data.group,stamp=os.epoch("utc")}
+ local fromCode=ensureCode(from); if not fromCode then return end
+ local packet={from=fromCode,name=from.name,text=tostring(data.text or ""):sub(1,300),to=data.to,sticker=data.sticker,group=data.group,stamp=os.epoch("utc")}
  if packet.text=="" and type(packet.sticker)~="table" then return end
+ db.nextMessageId=db.nextMessageId+1
+ packet.mid=tostring(db.nextMessageId).."-"..tostring(os.epoch("utc")).."-"..tostring(sender)
  local recipients={}
+ local function addRecipient(d)
+  if not d then return end
+  for _,v in ipairs(recipients) do if v.id==d.id then return end end
+  recipients[#recipients+1]=d
+ end
  if packet.group then
   local g=db.groups[packet.group]
   if not g then return end
-  for _,code in ipairs(g.members or {}) do local d=findCode(code); if d then recipients[#recipients+1]=d end end
+  for _,code in ipairs(g.members or {}) do addRecipient(findCode(code)) end
  else
   local target=findCode(data.to)
-  if target then recipients[#recipients+1]=target end
-  recipients[#recipients+1]=from
+  if not target then Net.send(sender,"chat_error",{message="Contact not found on this server."}); return end
+  addRecipient(target); addRecipient(from)
  end
  for _,d in ipairs(recipients) do
-  d.messages=d.messages or {}; d.messages[#d.messages+1]=packet
-  while #d.messages>100 do table.remove(d.messages,1) end
-  if d.id~=sender then Net.send(d.id,"chat_message",packet) end
+  d.messages=d.messages or {}
+  d.messages[#d.messages+1]=packet
+  while #d.messages>500 do table.remove(d.messages,1) end
  end
  save()
+ for _,d in ipairs(recipients) do
+  if online[d.id] and os.clock()-online[d.id]<5 then Net.send(d.id,"chat_message",packet) end
+ end
 end
 local function network(id,kind,data)
  if not modem or not id or type(kind)~="string" then return end
@@ -150,6 +161,15 @@ local function network(id,kind,data)
  elseif id and kind=="store_message" then
   local d=find(id)
   if d then db.ownerMessages[#db.ownerMessages+1]={from=d.name,code=ensureCode(d),app=tostring(data.app or ""),text=tostring(data.text or ""):sub(1,300),stamp=os.epoch("utc")}; save() end
+ elseif id and kind=="chat_contacts_request" then
+  local contacts={}
+  for _,d in ipairs(db.devices) do
+   if d.id~=id and online[d.id] and os.clock()-online[d.id]<5 then
+    contacts[#contacts+1]={id=d.id,name=d.name or ("Computer "..d.id),code=ensureCode(d)}
+   end
+  end
+  table.sort(contacts,function(a,b) return tostring(a.name):lower()<tostring(b.name):lower() end)
+  save(); Net.send(id,"chat_contacts",{contacts=contacts})
  elseif id and kind=="chat_sync" then
   local d=find(id); if d then Net.send(id,"chat_history",{messages=d.messages or {},groups=db.groups,code=ensureCode(d)}) end
  elseif id and kind=="chat_send" then relayChat(id,data)
