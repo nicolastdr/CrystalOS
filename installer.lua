@@ -1,5 +1,5 @@
--- Crystal OS installer 0.7.1
-local VERSION="0.7.1"
+-- Crystal OS installer 0.8.0
+local VERSION="0.8.0"
 local BASE="https://raw.githubusercontent.com/nicolastdr/CrystalOS/main/"
 local ROOT="/CrystalOS"
 local function fetch(path)
@@ -64,11 +64,11 @@ local ok,err=pcall(function()
  for line in manifest:gmatch("[^\r\n]+") do if first then first=false else paths[#paths+1]=line end end
  local count=0
  for _,p in ipairs(paths) do
-  if p:match("^common/") or p:match("^apps/") or (role=="client" and p:match("^client/")) or (role=="server" and p:match("^server/")) or (role=="mobile" and p:match("^mobile/")) then count=count+1 end
+  if p:match("^common/") or p:match("^apps/") or (role=="client" and p:match("^client/")) or (role=="server" and p:match("^server/")) or (role=="mobile" and (p:match("^mobile/") or p=="client/runtime.lua" or p=="client/messenger.lua")) then count=count+1 end
  end
  local done=0
  for _,p in ipairs(paths) do
-  if p:match("^common/") or p:match("^apps/") or (role=="client" and p:match("^client/")) or (role=="server" and p:match("^server/")) or (role=="mobile" and p:match("^mobile/")) then
+  if p:match("^common/") or p:match("^apps/") or (role=="client" and p:match("^client/")) or (role=="server" and p:match("^server/")) or (role=="mobile" and (p:match("^mobile/") or p=="client/runtime.lua" or p=="client/messenger.lua")) then
    done=done+1
    term.setCursorPos(2,7); term.setTextColor(colors.white); term.clearLine(); write("Installing "..p.." "..done.."/"..count)
    writeFile(ROOT.."/"..p,fetch(p))
