@@ -1,1 +1,1 @@
-return {id="chat",name="Crystal Chat",description="Independent private messaging app with its own server storage.",version="1.0.0"}
+{id="chat",name="Crystal Chat",description="Independent private messaging app with its own server storage.",version="1.0.0"}
