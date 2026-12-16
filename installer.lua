@@ -1,5 +1,5 @@
 -- Crystal OS installer 0.9.4
-local VERSION="0.9.4"
+local VERSION="0.9.5"
 local BASE="https://raw.githubusercontent.com/nicolastdr/CrystalOS/main/"
 local ROOT="/CrystalOS"
 local function fetch(path)
@@ -76,7 +76,37 @@ local ok,err=pcall(function()
  end
  -- Always replace the boot file so stale startup code cannot launch an old OS.
  local launchRole=role=="mobile" and "mobile" or role
- writeFile("/startup.lua",'-- Crystal OS managed startup\nshell.run("/CrystalOS/'..launchRole..'/main.lua")\n')
+ writeFile("/startup.lua",[[
+-- Crystal OS protected boot
+local originalPullEventRaw=os.pullEventRaw
+local unpackValues=table.unpack or unpack
+local function protectedPullEvent(filter)
+ while true do
+  local values={originalPullEventRaw()}
+  local event=values[1]
+  if event~="terminate" and (not filter or event==filter) then
+   return unpackValues(values)
+  end
+ end
+end
+os.pullEventRaw=protectedPullEvent
+os.pullEvent=protectedPullEvent
+local launch="/CrystalOS/${launchRole}/main.lua"
+while true do
+ local ok,err=pcall(shell.run,launch)
+ if not ok then
+  term.setBackgroundColor(colors.black)
+  term.setTextColor(colors.red)
+  term.clear()
+  term.setCursorPos(2,2)
+  print("CRYSTAL OS RECOVERY")
+  print("The system encountered an error:")
+  print(tostring(err))
+  print("Restarting the system...")
+ end
+ sleep(0.5)
+end
+]])\nshell.run("/CrystalOS/'..launchRole..'/main.lua")\n')
  writeFile(ROOT.."/profile.dat",textutils.serialize({role=role,version=VERSION}))
  -- Remove known old root-level Crystal OS launchers; do not touch user files.
  for _,p in ipairs({"/crystal_installer.lua","/crystal_updater.lua","/CrystalOS_Instalador.zip"}) do
