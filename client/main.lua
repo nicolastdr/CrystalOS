@@ -43,8 +43,9 @@ local function watchdog()
   local e,a,b,c=os.pullEventRaw()
   if e=="rednet_message" then
    local id,msg=a,b
-   if type(msg)=="table" and c=="crystal_turtles_v1" and msg.kind=="hello" then
-    state.turtles[id]={id=id,name=(msg.data or {}).name or ("Turtle "..id),fuel=(msg.data or {}).fuel or "?",busy=(msg.data or {}).busy==true,last=os.clock()}
+   if c=="crystal_turtles_v1" and type(msg)=="table" then
+    if msg.kind=="hello" then state.turtles[id]={id=id,name=(msg.data or {}).name or ("Turtle "..id),fuel=(msg.data or {}).fuel or "?",busy=(msg.data or {}).busy==true,last=os.clock()} end
+    os.queueEvent("crystal_turtle_message",id,msg)
    elseif type(msg)=="table" and msg.channel==Net.channel then
     if msg.kind=="status" and type(msg.data)=="table" then applyStatus(id,msg.data)
     elseif msg.kind=="chat_history" or msg.kind=="chat_message" or msg.kind=="chat_groups" or msg.kind=="chat_contacts" or msg.kind=="chat_error" or msg.kind=="chat_ack" or msg.kind=="store_reply" or msg.kind=="app_catalog" or msg.kind=="app_error" then os.queueEvent("crystal_app_message",msg.kind,msg.data or {}) end
