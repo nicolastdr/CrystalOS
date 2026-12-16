@@ -207,7 +207,7 @@ local function desktop()
   if not accessOK() then UI.label(2,9,"Waiting for server authorization or credits.",colors.orange) end
   local cols=w>=60 and 4 or (w>=36 and 3 or 2)
   local bw=math.max(5,math.floor((w-4-(cols-1))/cols))
-  local items={{"FILES","files",colors.blue},{"TASKS","tasks",colors.teal},{"ALERTS","notices",colors.purple},{"SETUP","settings",colors.orange},{"NET","network",colors.cyan}}
+  local items={{"FILE","files",colors.blue},{"TASK","tasks",colors.teal},{"ALRT","notices",colors.purple},{"SET","settings",colors.orange},{"NET","network",colors.cyan}}
   local buttons={}
   for i,item in ipairs(items) do
    local col=(i-1)%cols; local row=math.floor((i-1)/cols)
