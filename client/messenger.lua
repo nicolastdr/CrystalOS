@@ -6,16 +6,31 @@ local function run(state,waitMessage)
  local messages=state.chatMessages or {}; state.chatMessages=messages
  local stickers=state.stickers or {}; state.stickers=stickers
  local function save() local Store=dofile("/CrystalOS/common/storage.lua"); Store.save("/CrystalOS/client.dat",state) end
+ local function appendMessage(m)
+  if type(m)~="table" then return end
+  if m.mid then
+   for _,old in ipairs(messages) do if old.mid==m.mid then return end end
+  else
+   for _,old in ipairs(messages) do
+    if old.from==m.from and old.to==m.to and old.text==m.text and old.stamp==m.stamp then return end
+   end
+  end
+  messages[#messages+1]=m; state.chatMessages=messages; save()
+ end
  local function sync()
   if not state.serverId then return end
   Net.send(state.serverId,"chat_sync",{})
-  local deadline=os.clock()+4
+  local deadline=os.clock()+2.5
   while os.clock()<deadline do
-   local k,d=waitMessage(math.max(1,deadline-os.clock()))
+   local k,d=waitMessage(math.max(0.2,deadline-os.clock()))
    if k=="chat_history" then
-    messages=d.messages or messages; groups=d.groups or groups; state.code=d.code or state.code; save(); return
-   elseif k=="chat_message" and type(d)=="table" then messages[#messages+1]=d; save() end
-   if not k then break end
+    for _,m in ipairs(d.messages or {}) do appendMessage(m) end
+    groups=d.groups or groups; state.chatGroups=groups
+    state.code=d.code or state.code; save()
+   elseif k=="chat_message" then appendMessage(d)
+   elseif k=="chat_groups" then groups=d.groups or groups; state.chatGroups=groups; save()
+   elseif k=="chat_error" then UI.frame("MESSAGE ERROR",tostring(d.message or "Could not send message.")); sleep(1)
+   elseif not k then break end
   end
  end
  local function stickerEditor()
@@ -59,8 +74,7 @@ local function run(state,waitMessage)
    elseif a=="send" then
     local txt=UI.ask("Write message",""); if txt and txt~="" then
      Net.send(state.serverId,"chat_send",{to=target,text=txt,group=group and target or nil})
-     messages[#messages+1]={from=state.code,name=state.name,to=group and nil or target,text=txt,group=group and target or nil}
-     save()
+     sync()
     end
    elseif a=="sticker" then
     if #stickers==0 then stickerEditor() else
@@ -73,7 +87,7 @@ local function run(state,waitMessage)
      if pick=="create" then stickerEditor()
      elseif type(pick)=="string" and pick:match("^s:") then
       local st=stickers[tonumber(pick:sub(3))]
-      if st then Net.send(state.serverId,"chat_send",{to=target,group=group and target or nil,sticker=st}); messages[#messages+1]={from=state.code,name=state.name,to=group and nil or target,group=group and target or nil,sticker=st}; save() end
+      if st then Net.send(state.serverId,"chat_send",{to=target,group=group and target or nil,sticker=st}); sync() end
      end
     end
    end
@@ -98,11 +112,34 @@ local function run(state,waitMessage)
   local a=UI.click(b)
   if a=="close" then save(); return
   elseif a=="contact" then
-   local name=UI.ask("Contact name","Friend"); local code=UI.ask("Computer code","ABC-DE-123")
-   if name and code and code:match("^[A-Z][A-Z][A-Z]%-[A-Z][A-Z]%-%d%d%d$") then
-    contacts[#contacts+1]={name=name,code=code}; save()
-   else UI.frame("INVALID CODE","Expected ABC-DE-123"); sleep(1) end
-  elseif a=="group" then
+   if not state.serverId then UI.frame("SERVER OFFLINE","Connect to the server first."); sleep(1)
+   else
+    Net.send(state.serverId,"chat_contacts_request",{})
+    local k,d=waitMessage(5)
+    if k~="chat_contacts" then UI.frame("CONTACT LIST UNAVAILABLE","The server did not return its online computers."); sleep(1)
+    elseif #(d.contacts or {})==0 then UI.frame("NO CONTACTS ONLINE","No other client computers are online."); sleep(1)
+    else
+     local list=d.contacts; local cw,ch=UI.frame("ONLINE COMPUTERS","SELECT A CONTACT")
+     local buttons={}; local shown=math.min(#list,math.max(1,ch-8))
+     for i=1,shown do
+      local v=list[i]; local y=4+(i-1)*2
+      UI.label(2,y,tostring(v.name),colors.white)
+      UI.label(2,y+1,tostring(v.code or ""),colors.lightGray)
+      buttons[#buttons+1]=UI.button(math.max(2,cw-13),y,11,"ADD","pick:"..i,colors.green,1)
+     end
+     buttons[#buttons+1]=UI.button(2,ch-2,12,"CANCEL","cancel",colors.gray,1)
+     local pick=UI.click(buttons)
+     if type(pick)=="string" and pick:match("^pick:") then
+      local v=list[tonumber(pick:sub(6))]
+      if v then
+       local exists=false
+       for _,old in ipairs(contacts) do if old.code==v.code then exists=true end end
+       if not exists then contacts[#contacts+1]={name=v.name,code=v.code,id=v.id}; save(); UI.frame("CONTACT ADDED",v.name.." is now in your contacts."); sleep(0.8)
+       else UI.frame("ALREADY ADDED","This computer is already a contact."); sleep(0.8) end
+      end
+     end
+    end
+   elseif a=="group" then
    local name=UI.ask("Group name","My group"); local raw=UI.ask("Member codes separated by commas","ABC-DE-123")
    local members={}; if raw then for code in raw:gmatch("[A-Z][A-Z][A-Z]%-%w%w%-%d%d%d") do members[#members+1]=code end end
    if name and #members>0 then
