@@ -1,5 +1,5 @@
 -- Crystal OS installer and updater 0.9.6
-local VERSION="0.9.7"
+local VERSION="0.9.8"
 local BASE="https://raw.githubusercontent.com/nicolastdr/CrystalOS/main/"
 local ROOT="/CrystalOS"
 local args={...}
@@ -61,10 +61,19 @@ end
 
 local profile=readProfile()
 local role
+local validProfile=profile and (profile.role=="client" or profile.role=="server" or profile.role=="mobile")
+
+-- A clean computer has no profile yet: --update must become first-time setup.
+if updateOnly and not validProfile then
+ updateOnly=false
+end
+
 if updateOnly then
- if not profile or (profile.role~="client" and profile.role~="server" and profile.role~="mobile") then return end
  role=profile.role
- if tostring(profile.version or "")==VERSION then return end
+ if tostring(profile.version or "")==VERSION then
+  print("Crystal OS is already up to date.")
+  return
+ end
 else
  role=choose()
 end
