@@ -4,6 +4,7 @@ local Net=dofile("/CrystalOS/common/network.lua")
 local profile=Store.load("/CrystalOS/profile.dat",{role="client",version="0.5.0"})
 local state=Store.load("/CrystalOS/client.dat",{name=os.getComputerLabel() or ("Computer "..os.getComputerID()),serverId=nil,approved=false,credits=0,blocked=true,display="computer"})
 state.display=state.display or "computer"
+state.turtles=nil
 state.name=tostring(state.name or ("Computer "..os.getComputerID()))
 state.credits=tonumber(state.credits) or 0
 local modem=Net.open()
@@ -148,7 +149,7 @@ local function fileManager()
   local pages=math.max(1,math.ceil(#items/per)); page=math.max(1,math.min(page,pages))
   local first=(page-1)*per+1
   for i=first,math.min(#items,first+per-1) do
-   local name=items[i]; local path=fs.combine(current,name); local y=7+(i-first)*3
+   local name=items[i]; local path=fs.combine(current,name); local y=(copySource and 8 or 7)+(i-first)*3
    local isDir=fs.isDir(path)
    local prefix=isDir and "[FOLDER] " or "[FILE] "
    UI.label(2,y,prefix..name,isDir and colors.yellow or colors.white)
