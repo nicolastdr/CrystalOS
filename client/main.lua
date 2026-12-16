@@ -214,7 +214,7 @@ local function runInstalled(id)
  local base=fs.combine(INSTALLED,id)
  if not fs.exists(base.."/main.lua") then return end
  local f=fs.open(base.."/main.lua","r"); local source=f.readAll(); f.close()
- local ok,err=Runtime.run(source,id,UI)
+ local ok,err=Runtime.run(source,id,UI,{serverId=state.serverId,name=state.name,code=state.code})
  if not ok then waitBack("APP ERROR",{tostring(err)}) end
 end
 local function pinApp(id)
@@ -253,9 +253,6 @@ local function appDrawer()
   buttons[#buttons+1]=UI.button(math.max(31,w-12),h-2,10,"BACK","back",colors.gray,2)
   local a=UI.click(buttons)
   if a=="back" then return
-  elseif a=="chat" then
-   local Messenger=dofile("/CrystalOS/client/messenger.lua")
-   Messenger.run(state,waitAppMessage); save()
   elseif a=="store" then
    local catalog,err=requestCatalog()
    if not catalog then waitBack("STORE UNAVAILABLE",{tostring(err)})
