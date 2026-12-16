@@ -4,6 +4,10 @@ local Net=dofile("/CrystalOS/common/network.lua")
 local profile=Store.load("/CrystalOS/profile.dat",{role="mobile",version="0.6.0"})
 local state=Store.load("/CrystalOS/client.dat",{name=os.getComputerLabel() or ("Phone "..os.getComputerID()),serverId=nil,approved=false,credits=0,blocked=true})
 local modem=Net.open()
+-- Never trust authorization cached from a previous boot.
+state.approved=false; state.blocked=true; state.credits=0
+local lastStatus=0
+local lastHello=0
 local localTerm=term.current()
 local INSTALLED="/CrystalOS/installed_apps"
 fs.makeDir(INSTALLED)
@@ -26,7 +30,6 @@ local function hello()
 end
 local approved=false
 local credits=0
-local lastStatus=0
 local locked=false
 local function netLoop()
  local timer=os.startTimer(0.5)
@@ -34,16 +37,21 @@ local function netLoop()
   local e,a,b=os.pullEventRaw()
   if e=="rednet_message" then
    local id,msg=a,b
-   if type(msg)=="table" and msg.channel==Net.channel and msg.kind=="status" and type(msg.data)=="table" then
-    if not state.serverId or state.serverId==id then
-     state.serverId=id; approved=msg.data.approved==true; credits=tonumber(msg.data.credits) or 0
-     state.blocked=msg.data.blocked==true or not approved or credits<=0
-     lastStatus=os.clock(); save()
+   if type(msg)=="table" and msg.channel==Net.channel then
+    if msg.kind=="status" and type(msg.data)=="table" then
+     if not state.serverId or state.serverId==id then
+      state.serverId=id; approved=msg.data.approved==true; credits=tonumber(msg.data.credits) or 0
+      state.approved=approved
+      state.blocked=msg.data.blocked==true or not approved or credits<=0
+      lastStatus=os.clock(); save()
+     end
+    elseif msg.kind=="chat_history" or msg.kind=="chat_message" or msg.kind=="chat_groups" or msg.kind=="chat_contacts" or msg.kind=="chat_error" or msg.kind=="chat_ack" then
+     os.queueEvent("crystal_app_message",msg.kind,msg.data or {})
     end
    end
   elseif e=="timer" and a==timer then
    modem=Net.open()
-   if modem and os.clock()-(state.lastHello or 0)>=1 then hello(); state.lastHello=os.clock() end
+   if modem and os.clock()-lastHello>=1 then hello(); lastHello=os.clock() end
    if os.clock()-lastStatus>3 then state.blocked=true end
    if modem then sendIdle(locked) end
    timer=os.startTimer(0.5)
@@ -52,6 +60,15 @@ local function netLoop()
   elseif e=="peripheral" then modem=Net.open() end
  end
 end
+local function waitAppMessage(timeout)
+ local timer=os.startTimer(timeout or 5)
+ while true do
+  local e,a,b=os.pullEventRaw()
+  if e=="crystal_app_message" then return a,b end
+  if e=="timer" and a==timer then return nil,nil,"timeout" end
+ end
+end
+UI.setAccessGuard(function() return state.approved and not state.blocked and modem~=nil and lastStatus>0 and os.clock()-lastStatus<=3 end)
 local function waitAction(title,subtitle,lines,buttons)
  local w,h=UI.frame(title,subtitle)
  for i,line in ipairs(lines or {}) do UI.label(2,3+i,line) end
@@ -115,13 +132,19 @@ local function runPhone()
   UI.label(2,8,(state.blocked and "LOCKED" or "ONLINE").."  CREDITS "..string.format("%.1f",credits),state.blocked and colors.red or colors.lime)
   local buttons={}
   buttons[#buttons+1]=UI.button(2,10,math.max(10,w-3),"MY APPS","apps",colors.blue,2)
-  buttons[#buttons+1]=UI.button(2,13,math.max(10,w-3),"SYSTEM INFO","info",colors.purple,2)
+  buttons[#buttons+1]=UI.button(2,13,math.max(10,w-3),"CHAT","chat",colors.teal,2)
+  buttons[#buttons+1]=UI.button(2,16,math.max(10,w-3),"SYSTEM INFO","info",colors.purple,2)
   buttons[#buttons+1]=UI.button(2,h-2,math.min(12,w-3),"POWER","power",colors.red,1)
   local action=UI.click(buttons)
   if action=="power" then clockScreen()
-  elseif action=="apps" then
-   if state.blocked or os.clock()-lastStatus>3 then waitAction("ACCESS BLOCKED","SERVER",{"Waiting for authorization or credits."},{UI.button(2,h-2,12,"BACK","back",colors.gray,1)})
-   else apps() end
+  elseif action=="apps" or action=="chat" then
+   if state.blocked or not state.approved or lastStatus==0 or os.clock()-lastStatus>3 then
+    waitAction("ACCESS BLOCKED","SERVER",{"This phone needs server authorization."},{UI.button(2,h-2,12,"BACK","back",colors.gray,1)})
+   elseif action=="apps" then apps()
+   else
+    local Messenger=dofile("/CrystalOS/client/messenger.lua")
+    Messenger.run(state,waitAppMessage); save()
+   end
   elseif action=="info" then
    waitAction("PHONE INFO","CRYSTAL",{"ID: "..os.getComputerID(),"Server: "..tostring(state.serverId or "SEARCHING"),"Access: "..(approved and "OK" or "DENIED"),"Credits: "..tostring(credits),"Minecraft time: "..clockText()},{UI.button(2,h-2,12,"BACK","back",colors.gray,1)})
   end
