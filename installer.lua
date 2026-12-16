@@ -1,17 +1,34 @@
--- Crystal OS installer 0.9.4
-local VERSION="0.9.5"
+-- Crystal OS installer and updater 0.9.6
+local VERSION="0.9.6"
 local BASE="https://raw.githubusercontent.com/nicolastdr/CrystalOS/main/"
 local ROOT="/CrystalOS"
+local args={...}
+local updateOnly=args[1]=="--update"
+
 local function fetch(path)
  local h,err=http.get(BASE..path.."?"..VERSION,nil,true)
  if not h then error("Download failed: "..path.." ("..tostring(err)..")") end
- local data=h.readAll(); h.close(); return data
+ local data=h.readAll(); h.close()
+ return data
 end
+
 local function writeFile(path,data)
- local dir=fs.getDir(path); if dir~="" then fs.makeDir(dir) end
+ local dir=fs.getDir(path)
+ if dir~="" then fs.makeDir(dir) end
  local h=assert(fs.open(path,"w"),"Cannot write "..path)
  h.write(data); h.close()
 end
+
+local function readProfile()
+ if not fs.exists(ROOT.."/profile.dat") then return nil end
+ local h=fs.open(ROOT.."/profile.dat","r")
+ if not h then return nil end
+ local raw=h.readAll(); h.close()
+ local ok,p=pcall(textutils.unserialize,raw)
+ if ok and type(p)=="table" then return p end
+ return nil
+end
+
 local function choose()
  local w=term.getSize()
  while true do
@@ -41,43 +58,71 @@ local function choose()
   end
  end
 end
-if not http then printError("Enable HTTP in CC:Tweaked settings."); return end
-local role=choose()
+
+local profile=readProfile()
+local role
+if updateOnly then
+ if not profile or (profile.role~="client" and profile.role~="server" and profile.role~="mobile") then return end
+ role=profile.role
+ if tostring(profile.version or "")==VERSION then return end
+else
+ role=choose()
+end
+
+if not http then
+ if not updateOnly then printError("Enable HTTP in CC:Tweaked settings.") end
+ return
+end
+
 local ok,err=pcall(function()
  term.setBackgroundColor(colors.black); term.clear()
- term.setCursorPos(2,2); term.setTextColor(colors.cyan); write("CHECKING EXISTING INSTALLATION")
- local oldVersion="none"
- if fs.exists(ROOT.."/profile.dat") then
-  local h=fs.open(ROOT.."/profile.dat","r")
-  if h then local ok2,p=pcall(textutils.unserialize,h.readAll()); h.close(); if ok2 and type(p)=="table" then oldVersion=tostring(p.version or "unknown") end end
- end
- term.setCursorPos(2,4); term.setTextColor(colors.white); write("Found version: "..oldVersion)
+ term.setCursorPos(2,2); term.setTextColor(colors.cyan)
+ write(updateOnly and "UPDATING CRYSTAL OS" or "CHECKING EXISTING INSTALLATION")
+
+ local oldVersion=profile and tostring(profile.version or "unknown") or "none"
+ if updateOnly and oldVersion==VERSION then return end
+ term.setCursorPos(2,4); term.setTextColor(colors.white)
+ write("Previous version: "..oldVersion)
+
  writeFile(ROOT.."/install_backup_info.txt","Previous version: "..oldVersion.."\nUpgrade: "..VERSION.."\n")
- -- Rebuild all managed code directories from scratch.
- -- Keep client.dat, server.dat and the user's personal files directory.
+ -- Preserve personal files and device/server settings.
  local managed={ROOT.."/common",ROOT.."/client",ROOT.."/server",ROOT.."/mobile",ROOT.."/apps",ROOT.."/system",ROOT.."/desktop",ROOT.."/old"}
  for _,p in ipairs(managed) do if fs.exists(p) then fs.delete(p) end end
  fs.makeDir(ROOT); fs.makeDir(ROOT.."/common"); fs.makeDir(ROOT.."/client"); fs.makeDir(ROOT.."/server")
  fs.makeDir(ROOT.."/apps"); fs.makeDir(ROOT.."/arquivos do usuario")
+
  local manifest=fetch("manifest.txt")
- local paths={}; local first=true
- for line in manifest:gmatch("[^\r\n]+") do if first then first=false else paths[#paths+1]=line end end
- local count=0
- for _,p in ipairs(paths) do
-  if p:match("^common/") or p:match("^apps/") or (role=="client" and p:match("^client/")) or (role=="server" and p:match("^server/")) or (role=="mobile" and (p:match("^mobile/") or p=="client/runtime.lua" or p=="client/messenger.lua")) or (role=="server" and p:match("^app_repository/")) then count=count+1 end
+ local paths={}
+ local first=true
+ for line in manifest:gmatch("[^\r\n]+") do
+  if first then first=false else paths[#paths+1]=line end
  end
+
+ local function include(path)
+  return path:match("^common/") or path:match("^apps/")
+   or (role=="client" and path:match("^client/"))
+   or (role=="server" and path:match("^server/"))
+   or (role=="mobile" and (path:match("^mobile/") or path=="client/runtime.lua" or path=="client/messenger.lua"))
+   or (role=="server" and path:match("^app_repository/"))
+ end
+
+ local count=0
+ for _,p in ipairs(paths) do if include(p) then count=count+1 end end
  local done=0
  for _,p in ipairs(paths) do
-  if p:match("^common/") or p:match("^apps/") or (role=="client" and p:match("^client/")) or (role=="server" and p:match("^server/")) or (role=="mobile" and (p:match("^mobile/") or p=="client/runtime.lua" or p=="client/messenger.lua")) or (role=="server" and p:match("^app_repository/")) then
+  if include(p) then
    done=done+1
-   term.setCursorPos(2,7); term.setTextColor(colors.white); term.clearLine(); write("Installing "..p.." "..done.."/"..count)
+   term.setCursorPos(2,7); term.setTextColor(colors.white); term.clearLine()
+   write("Installing "..p.." "..done.."/"..count)
    writeFile(ROOT.."/"..p,fetch(p))
   end
  end
- -- Always replace the boot file so stale startup code cannot launch an old OS.
+
  local launchRole=role=="mobile" and "mobile" or role
- writeFile("/startup.lua",[[
--- Crystal OS protected boot
+ local startup=[[
+-- Crystal OS protected boot with automatic updater
+local ROOT="/CrystalOS"
+local UPDATE_URL="https://raw.githubusercontent.com/nicolastdr/CrystalOS/main/installer.lua"
 local originalPullEventRaw=os.pullEventRaw
 local unpackValues=table.unpack or unpack
 local function protectedPullEvent(filter)
@@ -91,7 +136,20 @@ local function protectedPullEvent(filter)
 end
 os.pullEventRaw=protectedPullEvent
 os.pullEvent=protectedPullEvent
-local launch="/CrystalOS/]]..launchRole..[[/main.lua"
+
+-- Try to download and run the updater. If internet is unavailable,
+-- continue with the installed version without blocking startup.
+if http then
+ local ok,response=pcall(http.get,UPDATE_URL,nil,true)
+ if ok and response then
+  local source=response.readAll()
+  response.close()
+  local chunk,loadError=load(source,"@CrystalOS updater","t",_ENV)
+  if chunk then pcall(chunk,"--update") end
+ end
+end
+
+local launch="]]..ROOT..[[/]]..launchRole..[[/main.lua"
 while true do
  local ok,err=pcall(shell.run,launch)
  if not ok then
@@ -106,21 +164,23 @@ while true do
  end
  sleep(0.5)
 end
-]])\nshell.run("/CrystalOS/'..launchRole..'/main.lua")\n')
+]]
+ writeFile("/startup.lua",startup)
  writeFile(ROOT.."/profile.dat",textutils.serialize({role=role,version=VERSION}))
- -- Remove known old root-level Crystal OS launchers; do not touch user files.
  for _,p in ipairs({"/crystal_installer.lua","/crystal_updater.lua","/CrystalOS_Instalador.zip"}) do
   if fs.exists(p) then fs.delete(p) end
  end
 end)
+
 term.setBackgroundColor(colors.black); term.clear(); term.setCursorPos(2,3)
 if ok then
- term.setTextColor(colors.lime); print("CRYSTAL OS "..VERSION.." INSTALLED")
+ term.setTextColor(colors.lime)
+ print(updateOnly and ("CRYSTAL OS UPDATED TO "..VERSION) or ("CRYSTAL OS "..VERSION.." INSTALLED"))
  print("Role: "..string.upper(role))
  print("Personal files and saved data were kept.")
- print("Restart the computer to start.")
+ if not updateOnly then print("Restart the computer to start.") end
 else
- term.setTextColor(colors.red); print("INSTALL FAILED")
+ term.setTextColor(colors.red); print("INSTALL/UPDATE FAILED")
  print(tostring(err))
  print("Existing user data was not intentionally removed.")
 end
