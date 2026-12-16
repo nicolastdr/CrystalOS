@@ -208,6 +208,7 @@ local function network(id,kind,data)
     end
    end
    Net.send(id,"chat_groups",{groups={[gid]=db.groups[gid]}})
+  end
  elseif id and kind=="usage" then
   local d=find(id)
   if d and d.approved then
