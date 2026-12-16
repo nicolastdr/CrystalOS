@@ -9,14 +9,14 @@ end
 local function save(path,data)
   local dir=fs.getDir(path)
   if dir~="" and not fs.exists(dir) then fs.makeDir(dir) end
-  local h=assert(fs.open(path,"w"),"Não foi possível gravar "..path)
+  local h=assert(fs.open(path,"w"),"Could not write "..path)
   h.write(data); h.close()
 end
-if not http then printError("Ative HTTP nas configurações do CC:Tweaked."); return end
+if not http then printError("Enable HTTP in CC:Tweaked settings."); return end
 local choice
 while not choice do
   term.setBackgroundColor(colors.black); term.clear()
-  term.setCursorPos(2,2); term.setTextColor(colors.cyan); print("◆ CRYSTAL OS "..VERSION)
+  term.setCursorPos(2,2); term.setTextColor(colors.cyan); print("CRYSTAL OS "..VERSION)
   term.setCursorPos(2,4); term.setTextColor(colors.white); print("Escolha o tipo deste computador:")
   term.setCursorPos(3,7); term.setBackgroundColor(colors.blue); write("       CLIENTE       ")
   term.setCursorPos(27,7); term.setBackgroundColor(colors.orange); write("       SERVIDOR      ")
@@ -53,7 +53,7 @@ local ok,err=pcall(function()
   save("/CrystalOS/profile.dat",textutils.serialize({role=choice,version=VERSION}))
   save("/startup.lua",'shell.run("/CrystalOS/'..choice..'/main.lua")\n')
 end)
-if not ok then printError(err); print("Atualização incompleta. Os dados cadastrados foram preservados."); return end
+if not ok then printError(err); print("Update incomplete. Saved data was preserved."); return end
 term.setBackgroundColor(colors.black); term.clear(); term.setCursorPos(2,4)
 print("Crystal OS "..VERSION.." instalado.")
 print("Reinicie o computador.")
