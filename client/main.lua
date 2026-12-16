@@ -114,7 +114,7 @@ local function fileManager()
       elseif choice=="view" then
        local f=fs.open(path,"r"); local data=f and f.readAll() or ""; if f then f.close() end
        local vw,vh=UI.frame("FILE PREVIEW",name)
-       local lines={}; for line in (data.."\\n"):gmatch("(.-)\\n") do lines[#lines+1]=line end
+       local lines={}; for line in (data.."\n"):gmatch("(.-)\n") do lines[#lines+1]=line end
        local offset=1
        while true do
         vw,vh=UI.frame("FILE PREVIEW",name)
