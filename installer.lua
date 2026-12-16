@@ -40,7 +40,8 @@ local function choose()
    end
   end
  end
-endif not http then printError("Enable HTTP in CC:Tweaked settings."); return end
+end
+if not http then printError("Enable HTTP in CC:Tweaked settings."); return end
 local role=choose()
 local ok,err=pcall(function()
  term.setBackgroundColor(colors.black); term.clear()
