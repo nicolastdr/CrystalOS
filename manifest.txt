@@ -1,4 +1,4 @@
-0.9.0
+0.9.1
 common/ui.lua
 common/storage.lua
 common/network.lua
@@ -8,7 +8,6 @@ client/apps.lua
 server/main.lua
 apps/catalog.lua
 mobile/main.lua
-client/messenger.lua
 server/apps/chat.lua
 app_repository/chat/main.lua
 app_repository/chat/app.dat
