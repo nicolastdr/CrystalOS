@@ -1,4 +1,4 @@
-# Crystal OS 0.4.1
+# Crystal OS 0.4.2
 
 Button-driven operating environment for CC:Tweaked.
 
@@ -9,17 +9,17 @@ Enable HTTP, then run:
 Choose CLIENT or SERVER.
 
 ## Upgrade and reinstall behavior
-The installer detects an existing Crystal OS profile and displays its version. It rebuilds the managed code directories (`common`, `client`, `server`, `apps`) from the current manifest and always replaces `/startup.lua` with the selected role's current launcher. It preserves `client.dat`, `server.dat`, and `/CrystalOS/arquivos do usuario`. It also removes known obsolete legacy folders.
+The installer detects an existing Crystal OS profile, shows its version, rebuilds managed code directories from the current manifest, and always replaces `/startup.lua`. It preserves `client.dat`, `server.dat`, and `/CrystalOS/arquivos do usuario`.
 
-## Client
-- Compact button-driven desktop.
-- Computer screen or external CC:Tweaked monitor.
-- User file manager restricted to `/CrystalOS/arquivos do usuario`.
-- Create folders/files, browse folders, preview, edit, rename and delete user files.
-- OS code and internal app catalog are not shown in the graphical file manager.
+## Client reliability
+- Missing legacy display settings are repaired with a safe default.
+- The client sends a server heartbeat every two seconds.
+- Missing server heartbeat for more than six seconds blocks client button interactions.
+- Removing the modem blocks access immediately; reconnecting requires a fresh server status.
+- The server remains authoritative for authorization and credits.
 
-## Security note
-The file manager restriction is a UI boundary, not a filesystem sandbox. A user with access to the raw CC:Tweaked shell can still access the filesystem. Authenticated remote server-side file editing is not included yet.
+## Important limitations
+The lockout is enforced by the Crystal OS client interface. It is not a tamper-proof security sandbox against a player with access to the raw CC:Tweaked shell or direct filesystem access. External monitor behavior and live disconnect handling still require in-game testing.
 
-## Testing
-This release has not yet been executed inside Minecraft. Test on a backup computer first, especially external monitor mode and installer upgrades.
+## Test
+Install first on a disposable test computer or after backing up the existing world and personal files. Test server shutdown, modem removal, modem reconnection, and a client with an old profile missing the display setting.
