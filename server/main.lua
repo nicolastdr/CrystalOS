@@ -173,14 +173,14 @@ end
 while true do
  billingTick()
  local buttons=draw()
- local e,a,b,x,y=os.pullEvent()
+ local e,a,b,c,d=os.pullEvent()
  if e=="rednet_message" then
   local sender,msg=a,b
   if type(msg)=="table" and msg.channel==Net.channel then
    network(sender,msg.kind,msg.data)
   end
  elseif e=="mouse_click" or e=="monitor_touch" then
-  local action=UI.hit(buttons,x,y)
+  local action=UI.hit(buttons,b,c)
   if action=="prev" then page=math.max(1,page-1)
   elseif action=="next" then page=page+1
   elseif action=="save" then save()
