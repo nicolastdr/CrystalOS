@@ -51,12 +51,23 @@ function U.hit(buttons,x,y)
  if type(buttons)~="table" or type(x)~="number" or type(y)~="number" then return nil end
  for _,b in ipairs(buttons) do if type(b)=="table" and x>=b.x and x<b.x+b.w and y>=b.y and y<b.y+b.h then return b.action end end
 end
+local accessGuard=nil
+function U.setAccessGuard(fn) accessGuard=fn end
 function U.click(buttons)
  while true do
-  local e,a,b,c=os.pullEvent()
-  local x,y
-  if e=="mouse_click" then x,y=b,c elseif e=="monitor_touch" then x,y=b,c end
-  if x and y then local action=U.hit(buttons,x,y); if action~=nil then return action end end
+  if accessGuard and not accessGuard() then
+   U.frame("ACCESS LOCKED","SERVER")
+   local w,h=term.getSize()
+   U.label(2,5,"Server connection lost or access disabled.",colors.red)
+   U.label(2,7,"This computer is temporarily blocked.",colors.orange)
+   U.label(2,9,"Waiting for server authorization...",colors.lightGray)
+   os.pullEventRaw()
+  else
+   local e,a,b,c=os.pullEvent()
+   local x,y
+   if e=="mouse_click" then x,y=b,c elseif e=="monitor_touch" then x,y=b,c end
+   if x and y then local action=U.hit(buttons,x,y); if action~=nil then return action end end
+  end
  end
 end
 function U.ask(prompt,default)
