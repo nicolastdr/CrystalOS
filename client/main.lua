@@ -287,11 +287,28 @@ local function appDrawer()
        UI.label(2,4,selected.description or "No description.",colors.lightGray)
        UI.label(2,6,"Version: "..tostring(selected.version),colors.cyan)
        UI.label(2,8,"A special disk is required to install.",colors.orange)
-       local install=UI.button(2,dh-5,18,"INSTALL","disabled",colors.gray,2)
+       local diskApp=nil
+       for _,side in ipairs(peripheral.getNames()) do
+        if peripheral.getType(side)=="drive" and peripheral.call(side,"isDiskPresent") then
+         local mount=peripheral.call(side,"getMountPath")
+         if mount and fs.exists(mount.."/crystal_app.dat") then
+          local fh=fs.open(mount.."/crystal_app.dat","r")
+          if fh then local ok,p=pcall(textutils.unserialize,fh.readAll()); fh.close(); if ok and type(p)=="table" and p.id==id and type(p.code)=="string" then diskApp=p; break end end
+         end
+        end
+       end
+       local install=UI.button(2,dh-5,18,"INSTALL","install",diskApp and colors.green or colors.gray,2)
        local message=UI.button(22,dh-5,18,"MESSAGE","message",colors.blue,2)
        local back=UI.button(2,dh-2,12,"BACK","back",colors.gray,1)
        local act=UI.click({install,message,back})
-       if act=="message" then
+       if act=="install" and diskApp then
+        local base=fs.combine(INSTALLED,id); fs.makeDir(base)
+        local fh=fs.open(base.."/main.lua","w")
+        if fh then fh.write(diskApp.code); fh.close()
+         Store.save(base.."/app.dat",{id=id,name=diskApp.name or selected.name,description=diskApp.description or selected.description or "",version=diskApp.version or selected.version or "1.0"})
+         waitBack("APP INSTALLED",{"Installed from the special disk."})
+        else waitBack("INSTALL ERROR",{"Could not write the app files."}) end
+       elseif act=="message" then
         local msg=UI.ask("Message to server owner","Hello, I would like this app: "..selected.name)
         if msg and msg~="" then Net.send(state.serverId,"store_message",{app=selected.name,text=msg}); waitBack("MESSAGE SENT",{"The server owner can read your request."}) end
        end
