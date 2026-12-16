@@ -1,5 +1,5 @@
 -- Crystal OS installer and updater 0.9.6
-local VERSION="0.9.8"
+local VERSION="0.9.9"
 local BASE="https://raw.githubusercontent.com/nicolastdr/CrystalOS/main/"
 local ROOT="/CrystalOS"
 local args={...}
@@ -31,29 +31,33 @@ end
 
 local function choose()
  local w=term.getSize()
+ local modes={{"CLIENT","client",colors.blue},{"SERVER","server",colors.orange},{"MOBILE","mobile",colors.purple},{"SCREEN MODE","screen",colors.cyan}}
  while true do
   term.setBackgroundColor(colors.black); term.clear()
   term.setCursorPos(2,2); term.setTextColor(colors.cyan); write("CRYSTAL OS "..VERSION)
   term.setCursorPos(2,4); term.setTextColor(colors.white); write("Choose device mode")
-  local rows={}
-  if w<48 then
-   rows={{"CLIENT","client",6,colors.blue},{"SERVER","server",9,colors.orange},{"MOBILE","mobile",12,colors.purple}}
-   for _,v in ipairs(rows) do
-    term.setCursorPos(3,v[3]); term.setBackgroundColor(v[4]); write("       "..v[1].."       ")
+  local hit={}
+  if w<56 then
+   for i,v in ipairs(modes) do
+    local x,y,bw=3,6+(i-1)*3,math.max(10,w-5)
+    term.setCursorPos(x,y); term.setBackgroundColor(v[3]); write(string.rep(" ",bw))
+    term.setCursorPos(x+1,y); term.setTextColor(colors.white); write(v[1])
+    hit[#hit+1]={role=v[2],x=x,y=y,w=bw}
    end
   else
-   rows={{"CLIENT","client",3,7,colors.blue},{"SERVER","server",20,7,colors.orange},{"MOBILE","mobile",37,7,colors.purple}}
-   for _,v in ipairs(rows) do
-    term.setCursorPos(v[3],v[4]); term.setBackgroundColor(v[5]); write(" "..v[1].." ")
+   local bw=math.floor((w-10)/4)
+   for i,v in ipairs(modes) do
+    local x,y=2+(i-1)*(bw+2),8
+    term.setCursorPos(x,y); term.setBackgroundColor(v[3]); write(string.rep(" ",bw))
+    term.setCursorPos(x+1,y); term.setTextColor(colors.white); write(v[1])
+    hit[#hit+1]={role=v[2],x=x,y=y,w=bw}
    end
   end
   term.setBackgroundColor(colors.black)
   local e,b,x,y=os.pullEvent()
   if e=="mouse_click" or e=="monitor_touch" then
-   for _,v in ipairs(rows) do
-    local bx,by,bw
-    if w<48 then bx,by,bw=3,v[3],15 else bx,by,bw=v[3],v[4],#v[1]+2 end
-    if y==by and x>=bx and x<bx+bw then return v[2] end
+   for _,v in ipairs(hit) do
+    if y==v.y and x>=v.x and x<v.x+v.w then return v.role end
    end
   end
  end
@@ -61,7 +65,7 @@ end
 
 local profile=readProfile()
 local role
-local validProfile=profile and (profile.role=="client" or profile.role=="server" or profile.role=="mobile")
+local validProfile=profile and (profile.role=="client" or profile.role=="server" or profile.role=="mobile" or profile.role=="screen")
 
 -- A clean computer has no profile yet: --update must become first-time setup.
 if updateOnly and not validProfile then
@@ -105,7 +109,7 @@ local ok,err=pcall(function()
   return path:match("^common/") or path:match("^apps/")
    or (role=="client" and path:match("^client/"))
    or (role=="server" and path:match("^server/"))
-   or (role=="mobile" and (path:match("^mobile/") or path=="client/runtime.lua" or path=="client/messenger.lua"))
+   or (role=="mobile" and (path:match("^mobile/") or path=="client/runtime.lua" or path=="client/messenger.lua"))\n   or (role=="screen" and path:match("^screen/"))
    or (role=="server" and path:match("^app_repository/"))
  end
 
@@ -121,7 +125,7 @@ local ok,err=pcall(function()
  end
 
  -- Preserve personal files and device/server settings.
- local managed={ROOT.."/common",ROOT.."/client",ROOT.."/server",ROOT.."/mobile",ROOT.."/apps",ROOT.."/system",ROOT.."/desktop",ROOT.."/old"}
+ local managed={ROOT.."/common",ROOT.."/client",ROOT.."/server",ROOT.."/mobile",ROOT.."/screen",ROOT.."/apps",ROOT.."/system",ROOT.."/desktop",ROOT.."/old"}
  for _,p in ipairs(managed) do if fs.exists(p) then fs.delete(p) end end
  fs.makeDir(ROOT); fs.makeDir(ROOT.."/common"); fs.makeDir(ROOT.."/client"); fs.makeDir(ROOT.."/server")
  fs.makeDir(ROOT.."/apps"); fs.makeDir(ROOT.."/arquivos do usuario")
