@@ -67,7 +67,7 @@ local function settingsApp()
  if a=="name" then state.name=tostring(UI.ask("New computer name",state.name)); save(); sendHello() end
 end
 local function shutdownButton(w)
- return UI.button(math.max(1,w-11),1,10,"POWER","power",colors.red)
+ return UI.button(math.max(1,w-11),4,10,"POWER","power",colors.red)
 end
 while true do
  refresh()
