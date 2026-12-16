@@ -9,6 +9,7 @@ state.credits=tonumber(state.credits) or 0
 local modem=Net.open()
 local Runtime=dofile("/CrystalOS/client/runtime.lua")
 local INSTALLED="/CrystalOS/installed_apps"
+state.turtles=state.turtles or {}
 fs.makeDir(INSTALLED)
 state.homeApps=state.homeApps or {}
 local USER="/CrystalOS/arquivos do usuario"
@@ -42,11 +43,14 @@ local function watchdog()
   local e,a,b,c=os.pullEventRaw()
   if e=="rednet_message" then
    local id,msg=a,b
-   if type(msg)=="table" and msg.channel==Net.channel then
+   if type(msg)=="table" and c=="crystal_turtles_v1" and msg.kind=="hello" then
+    state.turtles[id]={id=id,name=(msg.data or {}).name or ("Turtle "..id),fuel=(msg.data or {}).fuel or "?",busy=(msg.data or {}).busy==true,last=os.clock()}
+   elseif type(msg)=="table" and msg.channel==Net.channel then
     if msg.kind=="status" and type(msg.data)=="table" then applyStatus(id,msg.data)
     elseif msg.kind=="chat_history" or msg.kind=="chat_message" or msg.kind=="chat_groups" or msg.kind=="chat_contacts" or msg.kind=="chat_error" or msg.kind=="chat_ack" or msg.kind=="store_reply" or msg.kind=="app_catalog" or msg.kind=="app_error" then os.queueEvent("crystal_app_message",msg.kind,msg.data or {}) end
    end
   elseif e=="timer" and a==timer then
+   for id,t in pairs(state.turtles) do if os.clock()-(t.last or 0)>8 then state.turtles[id]=nil end end
    if os.clock()-lastHello>=1 then
     modem=Net.open()
     if modem then sendHello() end
@@ -243,7 +247,7 @@ local function appDrawer()
   local per=math.max(1,math.min(5,math.floor((h-9)/3)))
   for i=1,math.min(#list,per) do
    local a=list[i]; local y=6+(i-1)*3
-   UI.label(2,y,a.name,colors.white)
+   UI.label(2,y,a.name,a.special and colors.lime or colors.white)
    buttons[#buttons+1]=UI.button(math.max(2,w-25),y,10,"OPEN","open:"..a.id,colors.blue,2)
    local pinned=false; for _,v in ipairs(state.homeApps) do if v==a.id then pinned=true end end
    buttons[#buttons+1]=UI.button(math.max(13,w-14),y,12,pinned and "REMOVE" or "ADD HOME",pinned and ("unpin:"..a.id) or ("pin:"..a.id),pinned and colors.gray or colors.green,2)
