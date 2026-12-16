@@ -124,11 +124,13 @@ local function relayChat(sender,data)
  end
  if packet.group then
   local g=db.groups[packet.group]
-  if not g then return end
-  for _,code in ipairs(g.members or {}) do addRecipient(findCode(code)) end
+  if not g then return false,"Group does not exist." end
+  local isMember=false
+  for _,code in ipairs(g.members or {}) do if code==fromCode then isMember=true end; addRecipient(findCode(code)) end
+  if not isMember then return false,"You are not a member of this group." end
  else
   local target=findCode(data.to)
-  if not target then Net.send(sender,"chat_error",{message="Contact not found on this server."}); return end
+  if not target then return false,"Contact not found on this server." end
   addRecipient(target); addRecipient(from)
  end
  for _,d in ipairs(recipients) do
@@ -140,6 +142,7 @@ local function relayChat(sender,data)
  for _,d in ipairs(recipients) do
   if online[d.id] and os.clock()-online[d.id]<5 then Net.send(d.id,"chat_message",packet) end
  end
+ return true,packet.mid
 end
 local function network(id,kind,data)
  if not modem or not id or type(kind)~="string" then return end
@@ -147,9 +150,9 @@ local function network(id,kind,data)
  if kind=="hello" then
   local d=find(id)
   if not d then
-   d={id=id,name=tostring(data.name or ("Computer "..id)),approved=false,credits=tonumber(db.billing.planCredits) or 100,created=os.epoch("utc"),lastSeen=os.epoch("utc")}
+   d={id=id,name=tostring(data.name or ("Computer "..id)),deviceType=tostring(data.deviceType or "client"),approved=false,credits=tonumber(db.billing.planCredits) or 100,created=os.epoch("utc"),lastSeen=os.epoch("utc")}
    db.devices[#db.devices+1]=d; deviceRules(d)
-  else d.name=tostring(data.name or d.name); d.lastSeen=os.epoch("utc") end
+  else d.name=tostring(data.name or d.name); d.deviceType=tostring(data.deviceType or d.deviceType or "client"); d.lastSeen=os.epoch("utc") end
   online[id]=os.clock(); sendStatus(d); save()
  elseif id and kind=="idle" then
   local d=find(id)
@@ -161,23 +164,50 @@ local function network(id,kind,data)
  elseif id and kind=="store_message" then
   local d=find(id)
   if d then db.ownerMessages[#db.ownerMessages+1]={from=d.name,code=ensureCode(d),app=tostring(data.app or ""),text=tostring(data.text or ""):sub(1,300),stamp=os.epoch("utc")}; save() end
- elseif id and kind=="chat_contacts_request" then
-  local contacts={}
-  for _,d in ipairs(db.devices) do
-   if d.id~=id and online[d.id] and os.clock()-online[d.id]<5 then
-    contacts[#contacts+1]={id=d.id,name=d.name or ("Computer "..d.id),code=ensureCode(d)}
+ elseif id and (kind=="chat_contacts_request" or kind=="chat_sync" or kind=="chat_send" or kind=="chat_group_create") then
+  local d=find(id)
+  if not d or not d.approved or (tonumber(d.credits) or 0)<=0 then
+   Net.send(id,"chat_error",{message="This computer is not authorized by the server or has no credits."})
+  elseif kind=="chat_contacts_request" then
+   local contacts={}
+   for _,v in ipairs(db.devices) do
+    if v.id~=id and v.deviceType~="server" and v.role~="server" and online[v.id] and os.clock()-online[v.id]<5 then
+     contacts[#contacts+1]={id=v.id,name=v.name or ("Computer "..v.id),code=ensureCode(v)}
+    end
    end
-  end
-  table.sort(contacts,function(a,b) return tostring(a.name):lower()<tostring(b.name):lower() end)
-  save(); Net.send(id,"chat_contacts",{contacts=contacts})
- elseif id and kind=="chat_sync" then
-  local d=find(id); if d then Net.send(id,"chat_history",{messages=d.messages or {},groups=db.groups,code=ensureCode(d)}) end
- elseif id and kind=="chat_send" then relayChat(id,data)
- elseif id and kind=="chat_group_create" then
-  local d=find(id); local name=tostring(data.name or "Group"):sub(1,24); local members={ensureCode(d)}
-  for _,code in ipairs(data.members or {}) do if findCode(code) then local exists=false; for _,v in ipairs(members) do if v==code then exists=true end end; if not exists then members[#members+1]=code end end end
-  local gid="g"..tostring(os.epoch("utc"))..tostring(math.random(100,999))
-  db.groups[gid]={id=gid,name=name,members=members,owner=d.code}; save(); Net.send(id,"chat_groups",{groups=db.groups})
+   table.sort(contacts,function(x,y) return tostring(x.name):lower()<tostring(y.name):lower() end)
+   save(); Net.send(id,"chat_contacts",{contacts=contacts})
+  elseif kind=="chat_sync" then
+   d.messages=d.messages or {}
+   local ownGroups={}
+   for gid,g in pairs(db.groups) do
+    for _,code in ipairs(g.members or {}) do
+     if code==ensureCode(d) then ownGroups[gid]=g; break end
+    end
+   end
+   save(); Net.send(id,"chat_history",{messages=d.messages,groups=ownGroups,code=ensureCode(d)})
+  elseif kind=="chat_send" then
+   local ok,why=relayChat(id,data)
+   if ok then Net.send(id,"chat_ack",{mid=why}) else Net.send(id,"chat_error",{message=why or "Message could not be saved."}) end
+  elseif kind=="chat_group_create" then
+   local name=tostring(data.name or "Group"):sub(1,24); local members={ensureCode(d)}
+   for _,code in ipairs(data.members or {}) do
+    if findCode(code) then
+     local exists=false; for _,v in ipairs(members) do if v==code then exists=true end end
+     if not exists then members[#members+1]=code end
+    end
+   end
+   local gid="g"..tostring(os.epoch("utc"))..tostring(math.random(100,999))
+   db.groups[gid]={id=gid,name=name,members=members,owner=d.code}
+   save()
+   for _,code in ipairs(members) do
+    local member=findCode(code)
+    if member then
+     member.groups=member.groups or {}; member.groups[gid]=true
+     if online[member.id] then Net.send(member.id,"chat_groups",{groups={[gid]=db.groups[gid]}}) end
+    end
+   end
+   Net.send(id,"chat_groups",{groups={[gid]=db.groups[gid]}})
  elseif id and kind=="usage" then
   local d=find(id)
   if d and d.approved then
