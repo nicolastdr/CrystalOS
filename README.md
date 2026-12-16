@@ -1,23 +1,25 @@
-# Crystal OS — projeto novo
+# Crystal OS 0.3.0
 
-Crystal OS está sendo reconstruído do zero para CC:Tweaked. O cliente e o servidor são programas distintos: o cliente tem uma interface de aplicativos; o servidor é somente um painel de administração da rede.
+Crystal OS is being rebuilt as a button-driven operating environment for CC:Tweaked.
 
-## Instalação
-No computador CC:Tweaked com HTTP habilitado, execute:
+## Install
+With HTTP enabled:
 `wget run https://raw.githubusercontent.com/nicolastdr/CrystalOS/main/installer.lua`
 
-O instalador pergunta se este computador será CLIENTE ou SERVIDOR e baixa somente os arquivos daquele perfil.
+Choose CLIENT or SERVER in the installer.
 
-## Controles
-A navegação da interface é feita por botões clicáveis com mouse/touch. O teclado é usado apenas para campos de texto e números.
+## Client desktop
+- Compact UI with small controls and lightweight screen transition.
+- Built-in app launcher on the desktop.
+- Local computer terminal or external CC:Tweaked monitor display.
+- File manager restricted to `/CrystalOS/arquivos do usuario`.
+- Internal app registry stored in `/CrystalOS/apps`.
+- System startup, profile and client data are not shown in the graphical file manager.
 
-## Primeira etapa
-- Interface gráfica baseada em botões.
-- Cliente e servidor com telas diferentes.
-- Solicitação de acesso, autorização e negação.
-- Registro persistente de computadores conhecidos.
-- Configuração do modo de cobrança: tempo, uso ou plano.
-- Configurações editáveis pelo painel do servidor.
+## Server
+The server remains a separate administration program, not a client desktop.
 
-## Limitações desta etapa
-O protocolo de rede e o controle de créditos são uma primeira implementação. Ainda precisam de endurecimento de segurança, testes com vários computadores reais e validação de cenários de queda de energia/rede. Não use esta versão para cobrar créditos reais ou armazenar dados sensíveis.
+## Important limitations
+The file manager restriction is a graphical access restriction, not an operating-system security sandbox: a user who opens the raw CC:Tweaked shell can still use filesystem commands. A privileged, authenticated server-to-client remote file manager is not implemented in this release yet. It must be added with an explicit admin authentication protocol before remote editing is safe.
+
+The external monitor mode and user-file manager need in-game CC:Tweaked testing on both computer terminals and monitors. GitHub Actions is also running syntax checks for this release.
