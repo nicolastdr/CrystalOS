@@ -105,12 +105,14 @@ local function safeName(name)
 end
 local function fileManager()
  local current=USER
+ local rootPath=USER
  local page=1
  while true do
   local w,h=UI.frame("MY FILES","PERSONAL")
-  UI.label(2,4,"/ "..current:gsub(USER,"My files"),colors.cyan)
+  UI.label(2,4,"/ "..(current==USER and "My files" or current==rootPath and "Floppy disk" or current),colors.cyan)
   local items=fs.list(current); table.sort(items)
   local buttons={}
+  buttons[#buttons+1]=UI.button(math.max(2,w-12),4,10,"DISKS","disks",colors.teal,1)
   local per=math.max(1,math.min(5,math.floor((h-12)/3)))
   local pages=math.max(1,math.ceil(#items/per)); page=math.max(1,math.min(page,pages))
   local first=(page-1)*per+1
@@ -130,7 +132,41 @@ local function fileManager()
   buttons[#buttons+1]=UI.button(math.max(2,w-10),h-3,8,current==USER and "BACK" or "UP",current==USER and "back" or "up",colors.gray,2)
   local action=UI.click(buttons)
   if action=="back" then return
-  elseif action=="up" then current=fs.getDir(current); if current~="/CrystalOS" then current=USER end; page=1
+  elseif action=="up" then
+   if current==rootPath then current=USER; rootPath=USER
+   else
+    local parent=fs.getDir(current)
+    if parent=="" or parent==current then current=rootPath else current=parent end
+   end
+   page=1
+  elseif action=="disks" then
+   local choices={}
+   local dw,dh=UI.frame("CONNECTED DISK DRIVES","FLOPPY STORAGE")
+   UI.label(2,4,"Select a mounted disk or return to My Files.",colors.lightGray)
+   local opts={}
+   opts[#opts+1]=UI.button(2,6,math.max(12,dw-4),"MY FILES","myfiles",colors.blue,2)
+   local y=9
+   for _,side in ipairs(peripheral.getNames()) do
+    if peripheral.getType(side)=="drive" then
+     local ok,present=pcall(peripheral.call,side,"isDiskPresent")
+     if ok and present then
+      local mok,mount=pcall(peripheral.call,side,"getMountPath")
+      if mok and type(mount)=="string" and fs.exists(mount) then
+       local label=side.."  ("..mount..")"
+       opts[#opts+1]=UI.button(2,y,math.max(12,dw-4),label,"disk:"..side,colors.green,2)
+       choices[side]=mount; y=y+3
+      end
+     end
+    end
+   end
+   if y==9 then UI.label(2,10,"No disk found. Insert a floppy disk.",colors.orange) end
+   opts[#opts+1]=UI.button(2,dh-2,12,"CANCEL","cancel",colors.gray,1)
+   local pick=UI.click(opts)
+   if pick=="myfiles" then current=USER; rootPath=USER; page=1
+   elseif type(pick)=="string" and pick:sub(1,5)=="disk:" then
+    local side=pick:sub(6); local mount=choices[side]
+    if mount and fs.exists(mount) then current=mount; rootPath=mount; page=1 end
+   end
   elseif action=="prev" then page=math.max(1,page-1)
   elseif action=="next" then page=math.min(pages,page+1)
   elseif action=="newfile" or action=="newdir" then
@@ -217,14 +253,17 @@ local function installedList()
  return out
 end
 local function runInstalled(id)
+ local path
  if id=="turtles" then
-  local app=dofile("/CrystalOS/client/turtle_app.lua")
-  app({colors=colors,ui={frame=function(...) return UI.frame(...) end,label=function(...) return UI.label(...) end,button=function(...) return UI.button(...) end,click=function(...) return UI.click(...) end,ask=function(...) return UI.ask(...) end}})
-  return
+  path="/CrystalOS/client/turtle_app.lua"
+ else
+  local base=fs.combine(INSTALLED,id)
+  path=base.."/main.lua"
  end
- local base=fs.combine(INSTALLED,id)
- if not fs.exists(base.."/main.lua") then return end
- local f=fs.open(base.."/main.lua","r"); local source=f.readAll(); f.close()
+ if not fs.exists(path) then waitBack("APP ERROR",{"Application file was not found."}); return end
+ local f=fs.open(path,"r")
+ if not f then waitBack("APP ERROR",{"Could not read application file."}); return end
+ local source=f.readAll(); f.close()
  local ok,err=Runtime.run(source,id,UI,{serverId=state.serverId,name=state.name,code=state.code})
  if not ok then waitBack("APP ERROR",{tostring(err)}) end
 end
