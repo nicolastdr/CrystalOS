@@ -44,7 +44,7 @@ local function watchdog()
    local id,msg=a,b
    if type(msg)=="table" and msg.channel==Net.channel then
     if msg.kind=="status" and type(msg.data)=="table" then applyStatus(id,msg.data)
-    elseif msg.kind=="chat_history" or msg.kind=="chat_message" or msg.kind=="chat_groups" or msg.kind=="app_catalog" or msg.kind=="app_error" then os.queueEvent("crystal_app_message",msg.kind,msg.data or {}) end
+    elseif msg.kind=="chat_history" or msg.kind=="chat_message" or msg.kind=="chat_groups" or msg.kind=="store_reply" or msg.kind=="app_catalog" or msg.kind=="app_error" then os.queueEvent("crystal_app_message",msg.kind,msg.data or {}) end
    end
   elseif e=="timer" and a==timer then
    if os.clock()-lastHello>=1 then
@@ -310,7 +310,13 @@ local function appDrawer()
         else waitBack("INSTALL ERROR",{"Could not write the app files."}) end
        elseif act=="message" then
         local msg=UI.ask("Message to server owner","Hello, I would like this app: "..selected.name)
-        if msg and msg~="" then Net.send(state.serverId,"store_message",{app=selected.name,text=msg}); waitBack("MESSAGE SENT",{"The server owner can read your request."}) end
+        if msg and msg~="" then
+         Net.send(state.serverId,"store_message",{app=selected.name,text=msg})
+         waitBack("MESSAGE SENT",{"Waiting for the server owner..."})
+         local k,d,why=waitAppMessage(60)
+         if k=="store_reply" then waitBack("SERVER OWNER REPLIED",{tostring(d.text or "")})
+         else waitBack("NO REPLY YET",{"Your message remains in the server inbox."}) end
+        end
        end
       end
      end
