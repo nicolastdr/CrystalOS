@@ -1,4 +1,4 @@
-0.5.1
+0.6.0
 common/ui.lua
 common/storage.lua
 common/network.lua
@@ -7,3 +7,4 @@ client/main.lua
 client/apps.lua
 server/main.lua
 apps/catalog.lua
+mobile/main.lua
