@@ -119,23 +119,35 @@ local function run(state,waitMessage)
     if k~="chat_contacts" then UI.frame("CONTACT LIST UNAVAILABLE","The server did not return its online computers."); sleep(1)
     elseif #(d.contacts or {})==0 then UI.frame("NO CONTACTS ONLINE","No other client computers are online."); sleep(1)
     else
-     local list=d.contacts; local cw,ch=UI.frame("ONLINE COMPUTERS","SELECT A CONTACT")
-     local buttons={}; local shown=math.min(#list,math.max(1,ch-8))
-     for i=1,shown do
-      local v=list[i]; local y=4+(i-1)*2
-      UI.label(2,y,tostring(v.name),colors.white)
-      UI.label(2,y+1,tostring(v.code or ""),colors.lightGray)
-      buttons[#buttons+1]=UI.button(math.max(2,cw-13),y,11,"ADD","pick:"..i,colors.green,1)
-     end
-     buttons[#buttons+1]=UI.button(2,ch-2,12,"CANCEL","cancel",colors.gray,1)
-     local pick=UI.click(buttons)
-     if type(pick)=="string" and pick:match("^pick:") then
-      local v=list[tonumber(pick:sub(6))]
-      if v then
-       local exists=false
-       for _,old in ipairs(contacts) do if old.code==v.code then exists=true end end
-       if not exists then contacts[#contacts+1]={name=v.name,code=v.code,id=v.id}; save(); UI.frame("CONTACT ADDED",v.name.." is now in your contacts."); sleep(0.8)
-       else UI.frame("ALREADY ADDED","This computer is already a contact."); sleep(0.8) end
+     local list=d.contacts; local page=1
+     while true do
+      local cw,ch=UI.frame("ONLINE COMPUTERS","SELECT A CONTACT")
+      local per=math.max(1,math.floor((ch-9)/2)); local pages=math.max(1,math.ceil(#list/per))
+      page=math.max(1,math.min(page,pages))
+      local buttons={}
+      for i=(page-1)*per+1,math.min(#list,page*per) do
+       local v=list[i]; local y=4+(i-(page-1)*per-1)*2
+       UI.label(2,y,tostring(v.name),colors.white)
+       UI.label(2,y+1,tostring(v.code or ""),colors.lightGray)
+       buttons[#buttons+1]=UI.button(math.max(2,cw-13),y,11,"ADD","pick:"..i,colors.green,1)
+      end
+      UI.label(2,ch-4,"PAGE "..page.."/"..pages.."  ONLINE: "..#list,colors.gray)
+      buttons[#buttons+1]=UI.button(2,ch-2,10,"PREV","prev",colors.gray,1)
+      buttons[#buttons+1]=UI.button(14,ch-2,10,"NEXT","next",colors.gray,1)
+      buttons[#buttons+1]=UI.button(math.max(2,cw-12),ch-2,10,"CANCEL","cancel",colors.gray,1)
+      local pick=UI.click(buttons)
+      if pick=="cancel" then break
+      elseif pick=="prev" then page=math.max(1,page-1)
+      elseif pick=="next" then page=math.min(pages,page+1)
+      elseif type(pick)=="string" and pick:match("^pick:") then
+       local v=list[tonumber(pick:sub(6))]
+       if v then
+        local exists=false
+        for _,old in ipairs(contacts) do if old.code==v.code then exists=true end end
+        if not exists then contacts[#contacts+1]={name=v.name,code=v.code,id=v.id}; save(); UI.frame("CONTACT ADDED",v.name.." is now in your contacts."); sleep(0.8)
+        else UI.frame("ALREADY ADDED","This computer is already a contact."); sleep(0.8) end
+        break
+       end
       end
      end
     end
