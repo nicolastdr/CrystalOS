@@ -61,7 +61,12 @@ function U.click(buttons)
    U.label(2,5,"Server connection lost or access disabled.",colors.red)
    U.label(2,7,"This computer is temporarily blocked.",colors.orange)
    U.label(2,9,"Waiting for server authorization...",colors.lightGray)
-   os.pullEventRaw()
+   local rw,rh=term.getSize()
+   local retry=U.button(2,math.max(1,rh-3),math.min(18,rw-2),"RECONNECT","reconnect",colors.blue,2)
+   local e,a,b,c=os.pullEventRaw()
+   local x,y
+   if e=="mouse_click" or e=="monitor_touch" then x,y=b,c end
+   if x and y and U.hit({retry},x,y)=="reconnect" then return "reconnect" end
   else
    local e,a,b,c=os.pullEvent()
    local x,y
