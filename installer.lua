@@ -1,5 +1,5 @@
--- Crystal OS installer 0.5.0
-local VERSION="0.5.0"
+-- Crystal OS installer 0.5.1
+local VERSION="0.5.1"
 local BASE="https://raw.githubusercontent.com/nicolastdr/CrystalOS/main/"
 local ROOT="/CrystalOS"
 local function fetch(path)
