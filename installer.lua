@@ -43,7 +43,7 @@ local ok,err=pcall(function()
  writeFile(ROOT.."/install_backup_info.txt","Previous version: "..oldVersion.."\nUpgrade: "..VERSION.."\n")
  -- Rebuild all managed code directories from scratch.
  -- Keep client.dat, server.dat and the user's personal files directory.
- local managed={ROOT.."/common",ROOT.."/client",ROOT.."/server",ROOT.."/apps",ROOT.."/system",ROOT.."/desktop",ROOT.."/old"}
+ local managed={ROOT.."/common",ROOT.."/client",ROOT.."/server",ROOT.."/mobile",ROOT.."/apps",ROOT.."/system",ROOT.."/desktop",ROOT.."/old"}
  for _,p in ipairs(managed) do if fs.exists(p) then fs.delete(p) end end
  fs.makeDir(ROOT); fs.makeDir(ROOT.."/common"); fs.makeDir(ROOT.."/client"); fs.makeDir(ROOT.."/server")
  fs.makeDir(ROOT.."/apps"); fs.makeDir(ROOT.."/arquivos do usuario")
