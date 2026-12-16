@@ -128,7 +128,7 @@ local ok,err=pcall(function()
  -- Preserve personal files and device/server settings.
  local managed={ROOT.."/common",ROOT.."/client",ROOT.."/server",ROOT.."/mobile",ROOT.."/screen",ROOT.."/apps",ROOT.."/system",ROOT.."/desktop",ROOT.."/old"}
  for _,p in ipairs(managed) do if fs.exists(p) then fs.delete(p) end end
- fs.makeDir(ROOT); fs.makeDir(ROOT.."/common"); fs.makeDir(ROOT.."/client"); fs.makeDir(ROOT.."/server")
+ fs.makeDir(ROOT); fs.makeDir(ROOT.."/common"); fs.makeDir(ROOT.."/client"); fs.makeDir(ROOT.."/server"); fs.makeDir(ROOT.."/screen")
  fs.makeDir(ROOT.."/apps"); fs.makeDir(ROOT.."/arquivos do usuario")
 
  local done=0
