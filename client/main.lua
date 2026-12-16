@@ -244,7 +244,9 @@ local function appDrawer()
    local a=list[i]; local y=6+(i-1)*3
    UI.label(2,y,a.name,colors.white)
    buttons[#buttons+1]=UI.button(math.max(2,w-25),y,10,"OPEN","open:"..a.id,colors.blue,2)
-   buttons[#buttons+1]=UI.button(math.max(13,w-14),y,12,"UNPIN","unpin:"..a.id,colors.gray,2)
+   local pinned=false
+   for _,v in ipairs(state.homeApps) do if v==a.id then pinned=true end end
+   buttons[#buttons+1]=UI.button(math.max(13,w-14),y,12,pinned and "REMOVE" or "ADD HOME",pinned and ("unpin:"..a.id) or ("pin:"..a.id),pinned and colors.gray or colors.green,2)
   end
   buttons[#buttons+1]=UI.button(2,h-2,14,"APP STORE","store",colors.purple,2)
   buttons[#buttons+1]=UI.button(math.max(17,w-13),h-2,12,"BACK","back",colors.gray,2)
@@ -276,7 +278,7 @@ local function appDrawer()
       if UI.click({install,cancel})=="install" then
        Net.send(state.serverId,"app_install_request",{id=id})
        UI.frame("DOWNLOADING","PLEASE WAIT"); sleep(0.7)
-       local kind,data,why=waitAppMessage(8)
+       local kind,data,why=waitAppMessage(30)
        if kind=="app_package" and data.id==id and type(data.code)=="string" and #data.code<=48000 then
         local base=fs.combine(INSTALLED,id); fs.makeDir(base)
         Store.save(base.."/app.dat",{id=id,name=data.name or id,description=data.description or "",version=data.version or "1.0"})
@@ -295,6 +297,8 @@ local function appDrawer()
    end
    screen=old
   elseif type(a)=="string" and a:match("^open:") then runInstalled(a:sub(6))
+  elseif type(a)=="string" and a:match("^pin:") then
+   pinApp(a:sub(5))
   elseif type(a)=="string" and a:match("^unpin:") then
    local id=a:sub(7); for i=#state.homeApps,1,-1 do if state.homeApps[i]==id then table.remove(state.homeApps,i) end end; save()
   end
