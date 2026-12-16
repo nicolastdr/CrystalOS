@@ -12,6 +12,20 @@ local save,find
 db.ownerMessages=db.ownerMessages or {}
 db.groups=db.groups or {}
 db.codes=db.codes or {}; db.nextMessageId=tonumber(db.nextMessageId) or 0
+
+-- ComputerCraft's serializer cannot safely serialize shared table references.
+-- Copy persisted chat messages so each device owns an independent message tree.
+local function copyTable(value)
+ if type(value)~="table" then return value end
+ local out={}
+ for k,v in pairs(value) do out[copyTable(k)]=copyTable(v) end
+ return out
+end
+for _,device in ipairs(db.devices) do
+ if type(device.messages)=="table" then
+  for i,message in ipairs(device.messages) do device.messages[i]=copyTable(message) end
+ end
+end
 fs.makeDir(APPROOT)
 local function safeId(s) return type(s)=="string" and s:match("^[a-z0-9%-]+$") and #s<=24 end
 local function readApp(id)
@@ -135,7 +149,8 @@ local function relayChat(sender,data)
  end
  for _,d in ipairs(recipients) do
   d.messages=d.messages or {}
-  d.messages[#d.messages+1]=packet
+  -- Never store the same table object in two devices' histories.
+  d.messages[#d.messages+1]=copyTable(packet)
   while #d.messages>500 do table.remove(d.messages,1) end
  end
  save()
