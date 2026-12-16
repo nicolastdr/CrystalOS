@@ -1,4 +1,3 @@
--- Crystal UI: mouse/touch button toolkit
 local U = {}
 local function fill(x,y,w,h,bg)
   term.setBackgroundColor(bg)
@@ -25,21 +24,27 @@ end
 function U.label(x,y,s,color)
   term.setCursorPos(x,y); term.setTextColor(color or colors.white); term.setBackgroundColor(colors.black); write(s)
 end
+-- Returns the action associated with the button at terminal coordinates.
+function U.hit(buttons,x,y)
+  if type(buttons)~="table" or type(x)~="number" or type(y)~="number" then return nil end
+  for _,v in ipairs(buttons) do
+    if type(v)=="table" and type(v.x)=="number" and type(v.y)=="number"
+      and type(v.w)=="number" and type(v.h)=="number"
+      and x>=v.x and x<v.x+v.w and y>=v.y and y<v.y+v.h then
+      return v.action
+    end
+  end
+  return nil
+end
 function U.click(buttons)
   while true do
-    local e,a,b = os.pullEvent()
-    if e == "mouse_click" then
-      for _,v in ipairs(buttons) do
-        if a >= v.x and a < v.x+v.w and b >= v.y and b < v.y+v.h then
-          if v.action then return v.action end
-        end
-      end
-    elseif e == "monitor_touch" then
-      for _,v in ipairs(buttons) do
-        if a >= v.x and a < v.x+v.w and b >= v.y and b < v.y+v.h then
-          if v.action then return v.action end
-        end
-      end
+    local e,a,b,c = os.pullEvent()
+    local x,y
+    if e=="mouse_click" then x,y=b,c
+    elseif e=="monitor_touch" then x,y=b,c end
+    if x and y then
+      local action=U.hit(buttons,x,y)
+      if action~=nil then return action end
     end
   end
 end
