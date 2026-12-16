@@ -5,6 +5,7 @@ common/network.lua
 client/runtime.lua
 client/main.lua
 client/apps.lua
+client/messenger.lua
 server/main.lua
 apps/catalog.lua
 mobile/main.lua
