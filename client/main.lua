@@ -41,12 +41,12 @@ local function watchdog()
     applyStatus(id,msg.data)
    end
   elseif e=="timer" and a==timer then
-   if os.clock()-lastHello>=2 then
+   if os.clock()-lastHello>=1 then
     modem=Net.open()
     if modem then sendHello() end
     lastHello=os.clock()
    end
-   if not modem or lastStatus==0 or os.clock()-lastStatus>6 then
+   if not modem or lastStatus==0 or os.clock()-lastStatus>3 then
     state.blocked=true
    end
    timer=os.startTimer(0.5)
@@ -61,7 +61,7 @@ local function watchdog()
   end
  end
 end
-UI.setAccessGuard(function() return state.approved and not state.blocked and modem~=nil and lastStatus>0 and os.clock()-lastStatus<=6 end)
+UI.setAccessGuard(function() return state.approved and not state.blocked and modem~=nil and lastStatus>0 and os.clock()-lastStatus<=3 end)
 local function setDisplay(mode)
  if mode=="computer" then
   term.redirect(localTerm); activeTerm=localTerm; activeMonitor=nil; state.display="computer"; save(); return true
