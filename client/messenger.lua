@@ -59,7 +59,7 @@ local function run(state,waitMessage)
    elseif a=="send" then
     local txt=UI.ask("Write message",""); if txt and txt~="" then
      Net.send(state.serverId,"chat_send",{to=target,text=txt,group=group and target or nil})
-     messages[#messages+1]={from=state.code,name=state.name,text=txt,group=group and target or nil}
+     messages[#messages+1]={from=state.code,name=state.name,to=group and nil or target,text=txt,group=group and target or nil}
      save()
     end
    elseif a=="sticker" then
@@ -73,7 +73,7 @@ local function run(state,waitMessage)
      if pick=="create" then stickerEditor()
      elseif type(pick)=="string" and pick:match("^s:") then
       local st=stickers[tonumber(pick:sub(3))]
-      if st then Net.send(state.serverId,"chat_send",{to=target,group=group and target or nil,sticker=st}); messages[#messages+1]={from=state.code,name=state.name,group=group and target or nil,sticker=st}; save() end
+      if st then Net.send(state.serverId,"chat_send",{to=target,group=group and target or nil,sticker=st}); messages[#messages+1]={from=state.code,name=state.name,to=group and nil or target,group=group and target or nil,sticker=st}; save() end
      end
     end
    end
