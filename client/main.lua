@@ -20,7 +20,7 @@ local activeMonitor=nil
 local function save() Store.save("/CrystalOS/client.dat",state) end
 local function sendHello()
  if modem then
-  local payload={id=os.getComputerID(),name=state.name,version=profile.version}
+  local payload={id=os.getComputerID(),name=state.name,version=profile.version,deviceType="client"}
   if state.serverId then Net.send(state.serverId,"hello",payload) else Net.broadcast("hello",payload) end
  end
 end
@@ -44,7 +44,7 @@ local function watchdog()
    local id,msg=a,b
    if type(msg)=="table" and msg.channel==Net.channel then
     if msg.kind=="status" and type(msg.data)=="table" then applyStatus(id,msg.data)
-    elseif msg.kind=="chat_history" or msg.kind=="chat_message" or msg.kind=="chat_groups" or msg.kind=="chat_contacts" or msg.kind=="chat_error" or msg.kind=="store_reply" or msg.kind=="app_catalog" or msg.kind=="app_error" then os.queueEvent("crystal_app_message",msg.kind,msg.data or {}) end
+    elseif msg.kind=="chat_history" or msg.kind=="chat_message" or msg.kind=="chat_groups" or msg.kind=="chat_contacts" or msg.kind=="chat_error" or msg.kind=="chat_ack" or msg.kind=="store_reply" or msg.kind=="app_catalog" or msg.kind=="app_error" then os.queueEvent("crystal_app_message",msg.kind,msg.data or {}) end
    end
   elseif e=="timer" and a==timer then
    if os.clock()-lastHello>=1 then
