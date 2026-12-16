@@ -43,7 +43,7 @@ local function watchdog()
    local id,msg=a,b
    if type(msg)=="table" and msg.channel==Net.channel then
     if msg.kind=="status" and type(msg.data)=="table" then applyStatus(id,msg.data)
-    elseif msg.kind=="app_catalog" or msg.kind=="app_package" or msg.kind=="app_error" then os.queueEvent("crystal_app_message",msg.kind,msg.data or {}) end
+    elseif msg.kind=="app_catalog" or msg.kind=="app_package" or msg.kind=="app_error" or msg.kind=="app_transfer_start" or msg.kind=="app_transfer_line" or msg.kind=="app_transfer_end" then os.queueEvent("crystal_app_message",msg.kind,msg.data or {}) end
    end
   elseif e=="timer" and a==timer then
    if os.clock()-lastHello>=1 then
@@ -277,20 +277,44 @@ local function appDrawer()
       local cancel=UI.button(22,dh-5,math.min(14,dw-23),"BACK","back",colors.gray,2)
       if UI.click({install,cancel})=="install" then
        Net.send(state.serverId,"app_install_request",{id=id})
-       UI.frame("DOWNLOADING","PLEASE WAIT"); sleep(0.7)
-       local kind,data,why=waitAppMessage(30)
-       if kind=="app_package" and data.id==id and type(data.code)=="string" and #data.code<=48000 then
+       UI.frame("CONNECTING","REQUESTING APP")
+       local kind,data,why=waitAppMessage(15)
+       if kind=="app_transfer_start" and data.id==id then
         local base=fs.combine(INSTALLED,id); fs.makeDir(base)
-        Store.save(base.."/app.dat",{id=id,name=data.name or id,description=data.description or "",version=data.version or "1.0"})
-        local f=fs.open(base.."/main.lua","w"); f.write(data.code); f.close()
-        UI.frame("INSTALL COMPLETE","READY"); sleep(0.5)
-        local ow,oh=UI.frame("WHAT NEXT?","INSTALLED")
-        local open=UI.button(2,7,math.min(20,ow-3),"OPEN APP","open",colors.blue,2)
-        local add=UI.button(2,10,math.min(24,ow-3),"ADD TO HOME","pin",colors.green,2)
-        local back=UI.button(2,oh-2,14,"BACK","back",colors.gray,2)
-        local nextAction=UI.click({open,add,back})
-        if nextAction=="open" then runInstalled(id) elseif nextAction=="pin" then pinApp(id) end
-       else waitBack("INSTALL FAILED",{tostring((data and data.message) or why or "Invalid server response.")}) end
+        local temp=base.."/main.lua.part"
+        local f=fs.open(temp,"w")
+        local received=0; local total=tonumber(data.total) or 0
+        local failed=nil
+        while received<total do
+         local k,d,e=waitAppMessage(15)
+         if k=="app_transfer_line" and d.id==id and tonumber(d.index)==received+1 and type(d.line)=="string" then
+          f.write(d.line.."\\n"); received=received+1
+          Net.send(state.serverId,"app_chunk_ack",{id=id,index=received})
+          UI.frame("INSTALLING","LINE "..received.." / "..total)
+         elseif k=="app_error" then failed=d.message or "Server rejected transfer."; break
+         elseif k=="app_transfer_end" then break
+         else failed=e or "Transfer interrupted."; break end
+        end
+        if not failed then
+         local k,d,e=waitAppMessage(15)
+         if k~="app_transfer_end" or d.id~=id then failed=e or "Server did not finish transfer." end
+        end
+        f.close()
+        if not failed and received==total then
+         fs.move(temp,base.."/main.lua")
+         Store.save(base.."/app.dat",{id=id,name=data.name or id,description=data.description or "",version=data.version or "1.0"})
+         UI.frame("INSTALL COMPLETE","READY"); sleep(0.5)
+         local ow,oh=UI.frame("WHAT NEXT?","INSTALLED")
+         local open=UI.button(2,7,math.min(20,ow-3),"OPEN APP","open",colors.blue,2)
+         local add=UI.button(2,10,math.min(24,ow-3),"ADD TO HOME","pin",colors.green,2)
+         local back=UI.button(2,oh-2,14,"BACK","back",colors.gray,2)
+         local nextAction=UI.click({open,add,back})
+         if nextAction=="open" then runInstalled(id) elseif nextAction=="pin" then pinApp(id) end
+        else
+         if fs.exists(temp) then fs.delete(temp) end
+         waitBack("INSTALL FAILED",{tostring(failed or "Incomplete transfer.")})
+        end
+       else waitBack("INSTALL FAILED",{tostring((data and data.message) or why or "Server did not start transfer.")}) end
       end
      end
     end
