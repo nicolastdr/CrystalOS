@@ -13,8 +13,8 @@ The installer detects an existing Crystal OS profile, shows its version, rebuild
 
 ## Client reliability
 - Missing legacy display settings are repaired with a safe default.
-- The client sends a server heartbeat every two seconds.
-- Missing server heartbeat for more than six seconds blocks client button interactions.
+- The client sends a server heartbeat every second.
+- Missing server heartbeat for more than three seconds blocks client button interactions.
 - Removing the modem blocks access immediately; reconnecting requires a fresh server status.
 - The server remains authoritative for authorization and credits.
 
