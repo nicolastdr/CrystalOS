@@ -1,5 +1,5 @@
--- Crystal OS installer 0.2.2
-local VERSION="0.2.2"
+-- Crystal OS installer 0.2.3
+local VERSION="0.2.3"
 local BASE="https://raw.githubusercontent.com/nicolastdr/CrystalOS/main/"
 local function fetch(path)
   local response,err=http.get(BASE..path.."?v="..VERSION,nil,true)
