@@ -111,7 +111,7 @@ local function findCode(code)
 end
 local function relayChat(sender,data)
  local from=find(sender); if not from then return end
- local packet={from=from.code,name=from.name,text=tostring(data.text or ""):sub(1,300),sticker=data.sticker,group=data.group,stamp=os.epoch("utc")}
+ local packet={from=from.code,name=from.name,text=tostring(data.text or ""):sub(1,300),to=data.to,sticker=data.sticker,group=data.group,stamp=os.epoch("utc")}
  if packet.text=="" and type(packet.sticker)~="table" then return end
  local recipients={}
  if packet.group then
