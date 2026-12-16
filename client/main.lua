@@ -108,6 +108,7 @@ local function fileManager()
  local rootPath=USER
  local page=1
  while true do
+  if not fs.exists(current) or not fs.isDir(current) then current=USER; rootPath=USER; page=1 end
   local w,h=UI.frame("MY FILES","PERSONAL")
   UI.label(2,4,"/ "..(current==USER and "My files" or current==rootPath and "Floppy disk" or current),colors.cyan)
   local items=fs.list(current); table.sort(items)
