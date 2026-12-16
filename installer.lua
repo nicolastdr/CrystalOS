@@ -109,7 +109,8 @@ local ok,err=pcall(function()
   return path:match("^common/") or path:match("^apps/")
    or (role=="client" and path:match("^client/"))
    or (role=="server" and path:match("^server/"))
-   or (role=="mobile" and (path:match("^mobile/") or path=="client/runtime.lua" or path=="client/messenger.lua"))\n   or (role=="screen" and path:match("^screen/"))
+   or (role=="mobile" and (path:match("^mobile/") or path=="client/runtime.lua" or path=="client/messenger.lua"))
+   or (role=="screen" and path:match("^screen/"))
    or (role=="server" and path:match("^app_repository/"))
  end
 
