@@ -210,7 +210,7 @@ local function draw()
  elseif screen=="messages" then
   UI.label(2,4,"CLIENT REQUESTS",colors.cyan)
   local msgs=db.ownerMessages or {}
-  for i=math.max(1,#msgs-7),#msgs do local m=msgs[i]; UI.label(2,5+(i-math.max(1,#msgs-7))*2,tostring(m.from).." ["..tostring(m.code).."]",colors.yellow); UI.label(2,6+(i-math.max(1,#msgs-7))*2,tostring(m.app)..": "..tostring(m.text),colors.white) end
+  for i=math.max(1,#msgs-4),#msgs do local m=msgs[i]; local y=5+(i-math.max(1,#msgs-4))*3; UI.label(2,y,tostring(m.from).." ["..tostring(m.code).."]",colors.yellow); UI.label(2,y+1,tostring(m.app)..": "..tostring(m.text),colors.white); buttons[#buttons+1]=UI.button(math.max(2,w-12),y,11,"REPLY","reply:"..i,colors.blue,1) end
   buttons[#buttons+1]=UI.button(2,h-3,14,"CLEAR","clearmessages",colors.red)
   buttons[#buttons+1]=UI.button(math.max(2,w-13),h-3,12,"BACK","back",colors.gray)
  elseif screen=="apps" then
@@ -273,6 +273,12 @@ while true do
   elseif action=="apps" then screen="apps"
   elseif action=="messages" then screen="messages"
   elseif action=="clearmessages" then db.ownerMessages={}; save()
+  elseif type(action)=="string" and action:match("^reply:") then
+   local i=tonumber(action:sub(7)); local m=db.ownerMessages[i]
+   if m then
+    local target=findCode(m.code); local reply=UI.ask("Reply to "..m.from,"")
+    if target and reply and reply~="" then Net.send(target.id,"store_reply",{text=reply,app=m.app}); m.replied=true; save() end
+   end
   elseif action=="createapp" then createApp()
   elseif type(action)=="string" and action:match("^editapp:") then local id=action:sub(9); if safeId(id) then
     local aw,ah=UI.frame("APP ACTIONS",id)
