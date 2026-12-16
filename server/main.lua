@@ -348,6 +348,9 @@ while true do
   if type(msg)=="table" and msg.channel==Net.channel then
    network(sender,msg.kind,msg.data)
   end
+ elseif e=="peripheral" or e=="peripheral_detach" then
+  -- Reopen Rednet when a modem is connected or replaced after server startup.
+  modem=Net.open()
  elseif e=="mouse_click" or e=="monitor_touch" then
   local action=UI.hit(buttons,b,c)
   if action=="prev" then page=math.max(1,page-1)
