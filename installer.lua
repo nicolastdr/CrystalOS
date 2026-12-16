@@ -1,5 +1,5 @@
--- Crystal OS installer 0.4.0
-local VERSION="0.4.0"
+-- Crystal OS installer 0.4.1
+local VERSION="0.4.1"
 local BASE="https://raw.githubusercontent.com/nicolastdr/CrystalOS/main/"
 local ROOT="/CrystalOS"
 local function fetch(path)
@@ -39,9 +39,10 @@ local ok,err=pcall(function()
  end
  term.setCursorPos(2,4); term.setTextColor(colors.white); write("Found version: "..oldVersion)
  writeFile(ROOT.."/install_backup_info.txt","Previous version: "..oldVersion.."\nUpgrade: "..VERSION.."\n")
- -- Keep personal files and per-device/server data; remove only obsolete program code.
- local obsolete={ROOT.."/system",ROOT.."/desktop",ROOT.."/old",ROOT.."/client/legacy.lua",ROOT.."/server/legacy.lua"}
- for _,p in ipairs(obsolete) do if fs.exists(p) then fs.delete(p) end end
+ -- Rebuild all managed code directories from scratch.
+ -- Keep client.dat, server.dat and the user's personal files directory.
+ local managed={ROOT.."/common",ROOT.."/client",ROOT.."/server",ROOT.."/apps",ROOT.."/system",ROOT.."/desktop",ROOT.."/old"}
+ for _,p in ipairs(managed) do if fs.exists(p) then fs.delete(p) end end
  fs.makeDir(ROOT); fs.makeDir(ROOT.."/common"); fs.makeDir(ROOT.."/client"); fs.makeDir(ROOT.."/server")
  fs.makeDir(ROOT.."/apps"); fs.makeDir(ROOT.."/arquivos do usuario")
  local manifest=fetch("manifest.txt")
