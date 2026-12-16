@@ -212,10 +212,16 @@ local function installedList()
    out[#out+1]={id=id,name=meta.name or id,description=meta.description or "",version=meta.version or "1.0"}
   end
  end
+ if next(state.turtles) then out[#out+1]={id="turtles",name="CRYSTAL TURTLES",description="Connected turtle control",version="1.0",special=true} end
  table.sort(out,function(a,b) return a.name:lower()<b.name:lower() end)
  return out
 end
 local function runInstalled(id)
+ if id=="turtles" then
+  local app=dofile("/CrystalOS/client/turtle_app.lua")
+  app({colors=colors,ui={frame=function(...) return UI.frame(...) end,label=function(...) return UI.label(...) end,button=function(...) return UI.button(...) end,click=function(...) return UI.click(...) end,ask=function(...) return UI.ask(...) end}})
+  return
+ end
  local base=fs.combine(INSTALLED,id)
  if not fs.exists(base.."/main.lua") then return end
  local f=fs.open(base.."/main.lua","r"); local source=f.readAll(); f.close()
