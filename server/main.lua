@@ -5,7 +5,7 @@ local db=Store.load("/CrystalOS/server.dat",{devices={},billing={mode="time",tim
 db.devices=db.devices or {}; db.billing=db.billing or {}
 local defaults={mode="time",timeRate=1,usageRate=1,planCredits=100,planPeriod="daily"}
 for k,v in pairs(defaults) do if db.billing[k]==nil then db.billing[k]=v end end
-local modem=Net.open(); local online={}; local screen="home"; local selected=nil; local page=1
+local modem=Net.open(); local online={}; local idle={}; local screen="home"; local selected=nil; local page=1
 local APPROOT="/CrystalOS/app_repository"
 fs.makeDir(APPROOT)
 local function safeId(s) return type(s)=="string" and s:match("^[a-z0-9%-]+$") and #s<=24 end
@@ -76,12 +76,17 @@ local function network(id,kind,data)
  if kind=="hello" then
   local d=find(id)
   if not d then
-   d={id=id,name=tostring(data.name or ("Computer "..id)),approved=false,credits=0,created=os.epoch("utc"),lastSeen=os.epoch("utc")}
+   d={id=id,name=tostring(data.name or ("Computer "..id)),approved=false,credits=tonumber(db.billing.planCredits) or 100,created=os.epoch("utc"),lastSeen=os.epoch("utc")}
    db.devices[#db.devices+1]=d; deviceRules(d)
   else d.name=tostring(data.name or d.name); d.lastSeen=os.epoch("utc") end
   online[id]=os.clock(); sendStatus(d); save()
+ elseif id and kind=="idle" then
+  local d=find(id)
+  if d and d.approved and (d.credits or 0)>0 then idle[id]=data.active==true; sendStatus(d) end
  elseif id and (kind=="app_list_request" or kind=="app_install_request") then
-  local d=find(id); if d and d.approved and (d.credits or 0)>0 then serveApps(id,kind,data) end
+  local d=find(id)
+  if d and d.approved and (d.credits or 0)>0 then serveApps(id,kind,data)
+  else Net.send(id,"app_error",{message="Access denied or no credits. Ask the server administrator to authorize this device and add credits."}) end
  elseif id and kind=="usage" then
   local d=find(id)
   if d and d.approved then
@@ -95,7 +100,7 @@ local function billingTick()
  for _,d in ipairs(db.devices) do
   local r=deviceRules(d)
   if d.approved then
-   if r.mode=="time" and (d.credits or 0)>0 and online[d.id] and os.clock()-online[d.id]<8 then
+   if r.mode=="time" and not idle[d.id] and (d.credits or 0)>0 and online[d.id] and os.clock()-online[d.id]<8 then
     local last=d.lastCharge or now; local elapsed=math.max(0,math.min(2,(now-last)/1000))
     d.credits=math.max(0,d.credits-(tonumber(r.timeRate) or 0)*elapsed/60); d.lastCharge=now; sendStatus(d)
    elseif r.mode=="plan" then
@@ -189,11 +194,11 @@ while true do
   elseif action=="apps" then screen="apps"
   elseif action=="createapp" then createApp()
   elseif type(action)=="string" and action:match("^editapp:") then local id=action:sub(9); if safeId(id) then shell.run("edit",fs.combine(APPROOT,id).."/main.lua") end
-  elseif action=="toggle" then local d=selectedDevice(); if d then d.approved=not d.approved; d.denied=false; sendStatus(d); save() end
+  elseif action=="toggle" then local d=selectedDevice(); if d then d.approved=not d.approved; d.denied=false; if d.approved and (tonumber(d.credits) or 0)<=0 then d.credits=tonumber(db.billing.planCredits) or 100 end; sendStatus(d); save() end
   elseif action=="add" then local d=selectedDevice(); if d then d.credits=math.max(0,(d.credits or 0)+(tonumber(UI.ask("Add credits",10)) or 0)); sendStatus(d); save() end
   elseif action=="set" then local d=selectedDevice(); if d then d.credits=math.max(0,tonumber(UI.ask("New balance",d.credits or 0)) or 0); sendStatus(d); save() end
   elseif type(action)=="number" then selected=action; screen="device"
-  elseif type(action)=="string" and action:match("^allow:") then local id=tonumber(action:match(":(%d+)")); local d=find(id); if d then d.approved=true; d.denied=false; sendStatus(d); save() end
+  elseif type(action)=="string" and action:match("^allow:") then local id=tonumber(action:match(":(%d+)")); local d=find(id); if d then d.approved=true; d.denied=false; if (tonumber(d.credits) or 0)<=0 then d.credits=tonumber(db.billing.planCredits) or 100 end; sendStatus(d); save() end
   elseif type(action)=="string" and action:match("^mode:") then local d=selectedDevice(); if d then deviceRules(d).mode=action:sub(6); save() end
   elseif action=="edit" then
    local d=selectedDevice()
