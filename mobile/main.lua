@@ -131,9 +131,9 @@ local function runPhone()
   UI.label(2,7,state.name,colors.white)
   UI.label(2,8,(state.blocked and "LOCKED" or "ONLINE").."  CREDITS "..string.format("%.1f",credits),state.blocked and colors.red or colors.lime)
   local buttons={}
-  buttons[#buttons+1]=UI.button(2,10,math.max(10,w-3),"MY APPS","apps",colors.blue,2)
-  buttons[#buttons+1]=UI.button(2,13,math.max(10,w-3),"CHAT","chat",colors.teal,2)
-  buttons[#buttons+1]=UI.button(2,16,math.max(10,w-3),"SYSTEM INFO","info",colors.purple,2)
+  buttons[#buttons+1]=UI.button(2,9,math.max(10,w-3),"MY APPS","apps",colors.blue,2)
+  buttons[#buttons+1]=UI.button(2,11,math.max(10,w-3),"CHAT","chat",colors.teal,2)
+  buttons[#buttons+1]=UI.button(2,13,math.max(10,w-3),"SYSTEM INFO","info",colors.purple,2)
   buttons[#buttons+1]=UI.button(2,h-2,math.min(12,w-3),"POWER","power",colors.red,1)
   local action=UI.click(buttons)
   if action=="reconnect" then
