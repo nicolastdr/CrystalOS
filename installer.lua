@@ -13,23 +13,34 @@ local function writeFile(path,data)
  h.write(data); h.close()
 end
 local function choose()
+ local w=term.getSize()
  while true do
   term.setBackgroundColor(colors.black); term.clear()
   term.setCursorPos(2,2); term.setTextColor(colors.cyan); write("CRYSTAL OS "..VERSION)
-  term.setCursorPos(2,4); term.setTextColor(colors.white); write("Choose computer role")
-  term.setCursorPos(3,7); term.setBackgroundColor(colors.blue); write(" CLIENT ")
-  term.setCursorPos(20,7); term.setBackgroundColor(colors.orange); write(" SERVER ")
-  term.setCursorPos(37,7); term.setBackgroundColor(colors.purple); write(" MOBILE ")
+  term.setCursorPos(2,4); term.setTextColor(colors.white); write("Choose device mode")
+  local rows={}
+  if w<48 then
+   rows={{"CLIENT","client",6,colors.blue},{"SERVER","server",9,colors.orange},{"MOBILE","mobile",12,colors.purple}}
+   for _,v in ipairs(rows) do
+    term.setCursorPos(3,v[3]); term.setBackgroundColor(v[4]); write("       "..v[1].."       ")
+   end
+  else
+   rows={{"CLIENT","client",3,7,colors.blue},{"SERVER","server",20,7,colors.orange},{"MOBILE","mobile",37,7,colors.purple}}
+   for _,v in ipairs(rows) do
+    term.setCursorPos(v[3],v[4]); term.setBackgroundColor(v[5]); write(" "..v[1].." ")
+   end
+  end
   term.setBackgroundColor(colors.black)
   local e,b,x,y=os.pullEvent()
-  if (e=="mouse_click" or e=="monitor_touch") and y==7 then
-   if x>=3 and x<12 then return "client" end
-   if x>=20 and x<29 then return "server" end
-   if x>=37 and x<46 then return "mobile" end
+  if e=="mouse_click" or e=="monitor_touch" then
+   for _,v in ipairs(rows) do
+    local bx,by,bw
+    if w<48 then bx,by,bw=3,v[3],15 else bx,by,bw=v[3],v[4],#v[1]+2 end
+    if y==by and x>=bx and x<bx+bw then return v[2] end
+   end
   end
  end
-end
-if not http then printError("Enable HTTP in CC:Tweaked settings."); return end
+endif not http then printError("Enable HTTP in CC:Tweaked settings."); return end
 local role=choose()
 local ok,err=pcall(function()
  term.setBackgroundColor(colors.black); term.clear()
