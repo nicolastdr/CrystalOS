@@ -7,6 +7,10 @@ state.display=state.display or "computer"
 state.name=tostring(state.name or ("Computer "..os.getComputerID()))
 state.credits=tonumber(state.credits) or 0
 local modem=Net.open()
+local Runtime=dofile("/CrystalOS/client/runtime.lua")
+local INSTALLED="/CrystalOS/installed_apps"
+fs.makeDir(INSTALLED)
+state.homeApps=state.homeApps or {}
 local USER="/CrystalOS/arquivos do usuario"
 local APPS="/CrystalOS/apps"
 fs.makeDir(USER); fs.makeDir(APPS)
@@ -37,8 +41,9 @@ local function watchdog()
   local e,a,b,c=os.pullEventRaw()
   if e=="rednet_message" then
    local id,msg=a,b
-   if type(msg)=="table" and msg.channel==Net.channel and msg.kind=="status" and type(msg.data)=="table" then
-    applyStatus(id,msg.data)
+   if type(msg)=="table" and msg.channel==Net.channel then
+    if msg.kind=="status" and type(msg.data)=="table" then applyStatus(id,msg.data)
+    elseif msg.kind=="app_catalog" or msg.kind=="app_package" or msg.kind=="app_error" then os.queueEvent("crystal_app_message",msg.kind,msg.data or {}) end
    end
   elseif e=="timer" and a==timer then
    if os.clock()-lastHello>=1 then
@@ -177,6 +182,125 @@ local function fileManager()
   end
  end
 end
+local function waitAppMessage(timeout)
+ local timer=os.startTimer(timeout or 5)
+ while true do
+  local e,a,b=os.pullEventRaw()
+  if e=="crystal_app_message" then return a,b end
+  if e=="timer" and a==timer then return nil,nil,"timeout" end
+ end
+end
+local function requestCatalog()
+ if not state.serverId or not modem then return nil,"No server connection." end
+ Net.send(state.serverId,"app_list_request",{})
+ local kind,data,err=waitAppMessage(5)
+ if kind~="app_catalog" then return nil,err or (data and data.message) or "Server did not answer." end
+ return type(data.apps)=="table" and data.apps or {}
+end
+local function installedList()
+ local out={}
+ for _,id in ipairs(fs.list(INSTALLED)) do
+  local base=fs.combine(INSTALLED,id)
+  if fs.isDir(base) and fs.exists(base.."/app.dat") and fs.exists(base.."/main.lua") then
+   local meta=Store.load(base.."/app.dat",{})
+   out[#out+1]={id=id,name=meta.name or id,description=meta.description or "",version=meta.version or "1.0"}
+  end
+ end
+ table.sort(out,function(a,b) return a.name:lower()<b.name:lower() end)
+ return out
+end
+local function runInstalled(id)
+ local base=fs.combine(INSTALLED,id)
+ if not fs.exists(base.."/main.lua") then return end
+ local f=fs.open(base.."/main.lua","r"); local source=f.readAll(); f.close()
+ local ok,err=Runtime.run(source,id,UI)
+ if not ok then waitBack("APP ERROR",{tostring(err)}) end
+end
+local function pinApp(id)
+ local meta=Store.load(fs.combine(INSTALLED,id).."/app.dat",{})
+ local homes=state.homeApps
+ for _,v in ipairs(homes) do if v==id then return end end
+ if #homes<3 then homes[#homes+1]=id; save(); return end
+ local w,h=UI.frame("HOME SCREEN FULL","CHOOSE REPLACEMENT")
+ UI.label(2,4,"Choose which shortcut to replace.",colors.orange)
+ local buttons={}
+ for i,v in ipairs(homes) do
+  local m=Store.load(fs.combine(INSTALLED,v).."/app.dat",{})
+  buttons[#buttons+1]=UI.button(2,6+(i-1)*3,math.max(12,w-3),m.name or v,"replace:"..i,colors.blue,2)
+ end
+ buttons[#buttons+1]=UI.button(2,h-2,12,"CANCEL","cancel",colors.gray,2)
+ local a=UI.click(buttons)
+ if type(a)=="string" and a:match("^replace:") then
+  local index=tonumber(a:match("(%d+)")); homes[index]=id; save()
+ end
+end
+local function appDrawer()
+ while true do
+  local w,h=UI.frame("APPLICATIONS","MY LIBRARY")
+  local list=installedList(); local buttons={}
+  UI.label(2,4,"Installed apps: "..#list,colors.cyan)
+  local per=math.max(1,math.min(5,math.floor((h-9)/3)))
+  for i=1,math.min(#list,per) do
+   local a=list[i]; local y=6+(i-1)*3
+   UI.label(2,y,a.name,colors.white)
+   buttons[#buttons+1]=UI.button(math.max(2,w-25),y,10,"OPEN","open:"..a.id,colors.blue,2)
+   buttons[#buttons+1]=UI.button(math.max(13,w-14),y,12,"UNPIN","unpin:"..a.id,colors.gray,2)
+  end
+  buttons[#buttons+1]=UI.button(2,h-2,14,"APP STORE","store",colors.purple,2)
+  buttons[#buttons+1]=UI.button(math.max(17,w-13),h-2,12,"BACK","back",colors.gray,2)
+  local a=UI.click(buttons)
+  if a=="back" then return
+  elseif a=="store" then
+   -- open store and return to the drawer
+   local old=screen; screen="store"
+   local sw,sh=UI.frame("APP STORE","SERVER")
+   local catalog,err=requestCatalog()
+   if not catalog then waitBack("STORE UNAVAILABLE",{tostring(err)})
+   else
+    local b={}; UI.label(2,4,"Applications hosted by your server",colors.cyan)
+    for i=1,math.min(#catalog,math.max(1,sh-10)) do
+     local item=catalog[i]; local y=6+(i-1)*2
+     UI.label(2,y,item.name.."  v"..tostring(item.version),colors.white)
+     b[#b+1]=UI.button(math.max(2,sw-14),y,12,"DETAILS","detail:"..item.id,colors.blue,1)
+    end
+    b[#b+1]=UI.button(2,sh-2,12,"BACK","back",colors.gray,2)
+    local choice=UI.click(b)
+    if type(choice)=="string" and choice:match("^detail:") then
+     local id=choice:sub(8); local selected
+     for _,v in ipairs(catalog) do if v.id==id then selected=v end end
+     if selected then
+      local dw,dh=UI.frame(selected.name,"APP DETAILS")
+      UI.label(2,4,selected.description or "No description.",colors.lightGray)
+      local install=UI.button(2,dh-5,math.min(18,dw-3),"INSTALL","install",colors.green,2)
+      local cancel=UI.button(22,dh-5,math.min(14,dw-23),"BACK","back",colors.gray,2)
+      if UI.click({install,cancel})=="install" then
+       Net.send(state.serverId,"app_install_request",{id=id})
+       UI.frame("DOWNLOADING","PLEASE WAIT"); sleep(0.7)
+       local kind,data,why=waitAppMessage(8)
+       if kind=="app_package" and data.id==id and type(data.code)=="string" and #data.code<=48000 then
+        local base=fs.combine(INSTALLED,id); fs.makeDir(base)
+        Store.save(base.."/app.dat",{id=id,name=data.name or id,description=data.description or "",version=data.version or "1.0"})
+        local f=fs.open(base.."/main.lua","w"); f.write(data.code); f.close()
+        UI.frame("INSTALL COMPLETE","READY"); sleep(0.5)
+        local ow,oh=UI.frame("WHAT NEXT?","INSTALLED")
+        local open=UI.button(2,7,math.min(20,ow-3),"OPEN APP","open",colors.blue,2)
+        local add=UI.button(2,10,math.min(24,ow-3),"ADD TO HOME","pin",colors.green,2)
+        local back=UI.button(2,oh-2,14,"BACK","back",colors.gray,2)
+        local nextAction=UI.click({open,add,back})
+        if nextAction=="open" then runInstalled(id) elseif nextAction=="pin" then pinApp(id) end
+       else waitBack("INSTALL FAILED",{tostring((data and data.message) or why or "Invalid server response.")}) end
+      end
+     end
+    end
+   end
+   screen=old
+  elseif type(a)=="string" and a:match("^open:") then runInstalled(a:sub(6))
+  elseif type(a)=="string" and a:match("^unpin:") then
+   local id=a:sub(7); for i=#state.homeApps,1,-1 do if state.homeApps[i]==id then table.remove(state.homeApps,i) end end; save()
+  end
+ end
+end
+
 local function settingsApp()
  while true do
   local w,h=UI.frame("SETTINGS","SYSTEM")
@@ -226,8 +350,16 @@ while true do
    buttons[#buttons+1]=UI.button(2+col*(bw+2),9+row*3,bw,a[1],a[2],a[3],2)
   end
  end
+ local drawer=UI.button(2,h-2,12,"APPS","drawer",colors.gray,1)
+ buttons[#buttons+1]=drawer
+ for i,id in ipairs(state.homeApps) do
+  local meta=Store.load(fs.combine(INSTALLED,id).."/app.dat",{})
+  buttons[#buttons+1]=UI.button(2+(i-1)*math.max(10,math.floor((w-4)/3)),13,math.max(9,math.floor((w-6)/3)),meta.name or id,"homeapp:"..id,colors.teal,2)
+ end
  local action=UI.click(buttons)
- if action=="files" then appOpen("files"); fileManager()
+ if action=="drawer" then appDrawer()
+ elseif type(action)=="string" and action:match("^homeapp:") then runInstalled(action:sub(9))
+ elseif action=="files" then appOpen("files"); fileManager()
  elseif action=="info" then appOpen("info"); infoApp()
  elseif action=="settings" then settingsApp()
  elseif action=="display" then if activeMonitor then setDisplay("computer") else setDisplay("monitor") end
