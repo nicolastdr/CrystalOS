@@ -45,12 +45,12 @@ local function tunnel(id)
 end
 local function house(id)
  local w,h=crystal.ui.frame("BUILD A HOUSE","BLUEPRINT")
- crystal.ui.label(2,4,"Small wooden house - 5 x 5",crystal.colors.cyan)
- crystal.ui.label(2,6,"Materials (minimum):",crystal.colors.white)
+ crystal.ui.label(2,4,"Starter house floor prototype - 5 x 5",crystal.colors.cyan)
+ crystal.ui.label(2,6,"Materials for current prototype:",crystal.colors.white)
  crystal.ui.label(2,7,"25 floor blocks",crystal.colors.lightGray)
- crystal.ui.label(2,8,"16 wall blocks",crystal.colors.lightGray)
- crystal.ui.label(2,9,"9 roof blocks",crystal.colors.lightGray)
- crystal.ui.label(2,10,"1 door + optional glass",crystal.colors.lightGray)
+ crystal.ui.label(2,8,"Walls are not automated yet",crystal.colors.lightGray)
+ crystal.ui.label(2,9,"Roof is not automated yet",crystal.colors.lightGray)
+ crystal.ui.label(2,10,"Door and windows are not automated yet",crystal.colors.lightGray)
  crystal.ui.label(2,12,"Place a filled chest beside the turtle.",crystal.colors.orange)
  local b={crystal.ui.button(2,h-2,14,"CHECK ITEMS","check",crystal.colors.green,2),crystal.ui.button(19,h-2,14,"CANCEL","cancel",crystal.colors.gray,2)}
  if crystal.ui.click(b)~="check" then return end
