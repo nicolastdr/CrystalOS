@@ -162,6 +162,25 @@ end
 local function network(id,kind,data)
  if not modem or not id or type(kind)~="string" then return end
  data=type(data)=="table" and data or {}
+ if kind:match("^standalone_chat_") then
+  local ChatService=dofile("/CrystalOS/server/apps/chat.lua")
+  local function authorized(deviceId)
+   local device=find(deviceId)
+   return device~=nil and device.approved==true and (tonumber(device.credits) or 0)>0
+  end
+  local function isOnline(deviceId) return online[deviceId]~=nil and os.clock()-online[deviceId]<5 end
+  local context={
+   send=function(target,replyKind,payload) Net.send(target,replyKind,payload) end,
+   authorized=authorized,
+   findDevice=find,
+   ensureCode=ensureCode,
+   findCode=findCode,
+   devices=function() return db.devices end,
+   isOnline=isOnline
+  }
+  ChatService.handle(id,kind,data,context)
+  return
+ end
  if kind=="hello" then
   local d=find(id)
   if not d then
