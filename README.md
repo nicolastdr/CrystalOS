@@ -1,33 +1,21 @@
-# CrystalOS para CC:Tweaked
+# Crystal OS
 
-CrystalOS e um ambiente de desktop multitarefa para computadores do Minecraft Java com CC:Tweaked.
+Sistema operacional modular para CC:Tweaked. Esta é a versão inicial 0.1.0.
 
-## Instalar
-Ative HTTP nas configuracoes do mundo/servidor e execute:
-`wget run https://raw.githubusercontent.com/nicolastdr/CrystalOS/main/crystal_installer.lua`
+## Instalação
+No computador do Minecraft, execute:
+`wget run https://raw.githubusercontent.com/nicolastdr/CrystalOS/main/installer.lua`
 
-## Atualizar
-O carregador executa o atualizador na inicializacao. O atualizador consulta manifest.txt, prepara os arquivos em uma pasta temporaria e aplica a atualizacao. Os dados do usuario ficam fora do manifesto.
+O instalador baixa os módulos oficiais do repositório, pergunta se o computador será servidor ou cliente e configura a inicialização.
 
-## Versao 0.9.0
-- Desktop com papel de parede pixel-art integrado.
-- Tela inicial mostra apenas atalhos favoritos, separados do catalogo completo.
-- Atalhos podem ser adicionados com a tecla A, removidos com Delete/Backspace e movidos com o mouse.
-- Clique duplo abre atalhos; Enter abre o atalho selecionado.
-- Botao Iniciar abre a pesquisa/lista de aplicativos.
+Requisitos: CC:Tweaked com HTTP habilitado e um modem para recursos de rede. O modo local funciona sem modem.
 
-## Versao 0.8.0
-- Desktop compacto com logos 2x2 e nomes abaixo ou ao lado, conforme a preferencia salva.
-- Barra de tarefas com atalhos Iniciar, Pesquisar e botoes para alternar entre aplicativos abertos.
-- Pesquisa de aplicativos por nome ou ID, com filtragem enquanto digita; corrigido o tratamento dos eventos de mouse.
-- Gerenciador multitarefa com uma coroutine por aplicativo e uma janela/area de terminal independente.
-- Janelas podem ser movidas pela barra de titulo, minimizadas, restauradas, maximizadas e fechadas.
-- Clique nos icones do desktop para abrir aplicativos; Tab alterna o foco entre janelas.
-- Dados pessoais e logos continuam fora da lista de arquivos substituidos pelo atualizador.
+## Estado da versão 0.1.0
+- Inicialização e carregamento modular.
+- Interface de desktop básica, compatível com terminal e monitor.
+- Gerenciador de arquivos, terminal, configurações e informações do sistema.
+- Descoberta básica de modem/Rednet e configuração do papel servidor/cliente.
+- Ainda não inclui pareamento seguro, loja remota, atualizador automático nem administração remota. Esses recursos não são anunciados como prontos.
 
-## Limites funcionais
-A interface e baseada no terminal colorido do CC:Tweaked, nao e pixel-perfect como Windows 11. O tamanho e a resolucao das janelas dependem do terminal ou monitor conectado. O redimensionamento livre, Snap Layouts e suporte a janelas graficas com pixels nao estao incluidos.
-Os aplicativos existentes ainda variam de ferramentas iniciais a MVPs; nem todos sao equivalentes a programas completos de escritorio. Crystal Archive usa formato proprio .car, Crystal Vault nao criptografa, Crystal Store ainda e um catalogo e alguns editores guardam projetos em texto.
-
-## Testes
-A publicacao e os tamanhos dos arquivos no manifesto sao verificados no GitHub. A versao 0.9.0 ainda precisa de teste de execucao no CraftOS-PC e no Minecraft com CC:Tweaked. Teste primeiro num computador de mundo de teste e mantenha backup dos dados importantes.
+## Atualização
+Execute novamente o instalador para baixar os arquivos da versão publicada. Faça backup de /CrystalOS antes de reinstalar.
