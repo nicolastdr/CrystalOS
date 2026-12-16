@@ -1,6 +1,6 @@
-# Crystal OS 0.4.2
+# Crystal OS 0.5.0
 
-Button-driven operating environment for CC:Tweaked.
+Button-driven CC:Tweaked operating environment with a server-hosted Lua app library.
 
 ## Install
 Enable HTTP, then run:
@@ -8,18 +8,29 @@ Enable HTTP, then run:
 
 Choose CLIENT or SERVER.
 
-## Upgrade and reinstall behavior
-The installer detects an existing Crystal OS profile, shows its version, rebuilds managed code directories from the current manifest, and always replaces `/startup.lua`. It preserves `client.dat`, `server.dat`, and `/CrystalOS/arquivos do usuario`.
+## App Store
+- The server has an App Store administration screen.
+- Server administrators can create an app, edit its Lua source, and host it in `/CrystalOS/app_repository`.
+- Authorized clients can browse the server catalog and install apps.
+- Installed client apps are stored in `/CrystalOS/installed_apps`.
+- After installation, the client offers OPEN APP and ADD TO HOME.
+- The home screen supports up to three custom app shortcuts. Adding a fourth asks which shortcut to replace; it does not uninstall the replaced app.
+- The APP DRAWER lists installed apps, including apps not pinned to the home screen.
 
-## Client reliability
-- Missing legacy display settings are repaired with a safe default.
-- The client sends a server heartbeat every second.
-- Missing server heartbeat for more than three seconds blocks client button interactions.
-- Removing the modem blocks access immediately; reconnecting requires a fresh server status.
-- The server remains authoritative for authorization and credits.
+## Lua app API v1
+An app must return a function that receives `crystal`. It can use:
+- `crystal.ui.frame(title, subtitle)`
+- `crystal.ui.label(x, y, text, color)`
+- `crystal.ui.button(x, y, width, label, action, color, height)`
+- `crystal.ui.click(buttons)`
+- `crystal.ui.ask(prompt, default)`
+- `crystal.colors`
 
-## Important limitations
-The lockout is enforced by the Crystal OS client interface. It is not a tamper-proof security sandbox against a player with access to the raw CC:Tweaked shell or direct filesystem access. External monitor behavior and live disconnect handling still require in-game testing.
+The app runtime exposes a restricted Lua environment and does not expose filesystem, shell, rednet, or operating-system APIs to third-party app code.
 
-## Test
-Install first on a disposable test computer or after backing up the existing world and personal files. Test server shutdown, modem removal, modem reconnection, and a client with an old profile missing the display setting.
+## Notes
+- Apps are hosted on the server and transferred to clients over Rednet.
+- Package source is limited to 48 KB.
+- Client must be authorized, have positive credits, and have an active server connection to browse/install.
+- App editor uses the built-in CC:Tweaked Lua editor; typing is expected when writing source code.
+- This version has not yet been tested in Minecraft. Test on a backup client and server first.
