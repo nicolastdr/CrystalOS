@@ -6,6 +6,60 @@ db.devices=db.devices or {}; db.billing=db.billing or {}
 local defaults={mode="time",timeRate=1,usageRate=1,planCredits=100,planPeriod="daily"}
 for k,v in pairs(defaults) do if db.billing[k]==nil then db.billing[k]=v end end
 local modem=Net.open(); local online={}; local screen="home"; local selected=nil; local page=1
+local APPROOT="/CrystalOS/apps/store"
+fs.makeDir(APPROOT)
+local function safeId(s) return type(s)=="string" and s:match("^[a-z0-9%-]+$") and #s<=24 end
+local function readApp(id)
+ if not safeId(id) then return nil end
+ local base=fs.combine(APPROOT,id)
+ if not fs.exists(base.."/app.dat") or not fs.exists(base.."/main.lua") then return nil end
+ local meta=Store.load(base.."/app.dat",nil)
+ if type(meta)~="table" then return nil end
+ local h=fs.open(base.."/main.lua","r"); if not h then return nil end
+ local code=h.readAll(); h.close()
+ return {id=id,name=meta.name or id,description=meta.description or "",version=meta.version or "1.0",code=code}
+end
+local function listApps()
+ local out={}
+ for _,id in ipairs(fs.list(APPROOT)) do local a=readApp(id); if a then a.code=nil; out[#out+1]=a end end
+ table.sort(out,function(a,b) return a.name:lower()<b.name:lower() end)
+ return out
+end
+local function createApp()
+ local name=UI.ask("Application name","My App")
+ if not name or name=="" then return end
+ local id=name:lower():gsub("[^a-z0-9]+","-"):gsub("^-",""):gsub("-$","")
+ if not safeId(id) then UI.frame("INVALID APP NAME","ERROR"); sleep(1); return end
+ local base=fs.combine(APPROOT,id)
+ if fs.exists(base) then UI.frame("APP ALREADY EXISTS","ERROR"); sleep(1); return end
+ fs.makeDir(base)
+ Store.save(base.."/app.dat",{id=id,name=name,description="Crystal OS application",version="1.0"})
+ local template=[[
+-- Crystal OS App API v1
+-- Use the crystal.ui functions to create screens and buttons.
+return function(crystal)
+ while true do
+  local w,h=crystal.ui.frame("MY APP","APP")
+  crystal.ui.label(2,4,"Hello from your app!",crystal.colors.cyan)
+  local b=crystal.ui.button(2,h-2,14,"CLOSE","close",crystal.colors.gray,2)
+  if crystal.ui.click({b})=="close" then return end
+ end
+end
+]]
+ local h=fs.open(base.."/main.lua","w"); h.write(template); h.close()
+ shell.run("edit",base.."/main.lua")
+ UI.frame("APP CREATED","SUCCESS")
+ UI.label(2,5,"Saved in the server app library.",colors.lime)
+ sleep(1.2)
+end
+local function serveApps(id,kind,data)
+ if kind=="app_list_request" then Net.send(id,"app_catalog",{apps=listApps()})
+ elseif kind=="app_install_request" then
+  local app=readApp(tostring(data.id or ""))
+  if app then Net.send(id,"app_package",app) else Net.send(id,"app_error",{message="Application not found."}) end
+ end
+end
+
 local function save() Store.save("/CrystalOS/server.dat",db) end
 local function find(id) for _,d in ipairs(db.devices) do if d.id==id then return d end end end
 local function deviceRules(d)
@@ -26,6 +80,8 @@ local function network()
    db.devices[#db.devices+1]=d; deviceRules(d)
   else d.name=tostring(data.name or d.name); d.lastSeen=os.epoch("utc") end
   online[id]=os.clock(); sendStatus(d); save()
+ elseif id and (kind=="app_list_request" or kind=="app_install_request") then
+  local d=find(id); if d and d.approved and (d.credits or 0)>0 then serveApps(id,kind,data) end
  elseif id and kind=="usage" then
   local d=find(id)
   if d and d.approved then
@@ -73,7 +129,18 @@ local function draw()
   end
   buttons[#buttons+1]=UI.button(2,h-3,12,"PREVIOUS","prev",colors.gray)
   buttons[#buttons+1]=UI.button(16,h-3,12,"NEXT","next",colors.gray)
-  buttons[#buttons+1]=UI.button(math.max(2,w-13),h-3,12,"SAVE","save",colors.orange)
+  buttons[#buttons+1]=UI.button(math.max(2,w-13),h-3,12,"APP STORE","apps",colors.purple)
+ elseif screen=="apps" then
+  UI.label(2,4,"SERVER APPLICATION LIBRARY",colors.cyan)
+  UI.label(2,5,"Create Lua apps for authorized client computers.",colors.lightGray)
+  local list=listApps()
+  for i=1,math.min(#list,math.max(1,h-12)) do
+   local a=list[i]; local y=7+(i-1)*2
+   UI.label(2,y,a.name.."  v"..a.version,colors.white)
+   buttons[#buttons+1]=UI.button(math.max(2,w-13),y,11,"EDIT","editapp:"..a.id,colors.blue,1)
+  end
+  buttons[#buttons+1]=UI.button(2,h-3,15,"CREATE APP","createapp",colors.green,2)
+  buttons[#buttons+1]=UI.button(19,h-3,13,"BACK","back",colors.gray,2)
  elseif screen=="device" then
   local d=selectedDevice()
   if not d then screen="home"; return draw() end
@@ -115,6 +182,9 @@ while true do
   elseif action=="save" then save()
   elseif action=="back" then screen=screen=="billing" and "device" or "home"
   elseif action=="billing" then screen="billing"
+  elseif action=="apps" then screen="apps"
+  elseif action=="createapp" then createApp()
+  elseif type(action)=="string" and action:match("^editapp:") then local id=action:sub(9); if safeId(id) then shell.run("edit",fs.combine(APPROOT,id).."/main.lua") end
   elseif action=="toggle" then local d=selectedDevice(); if d then d.approved=not d.approved; d.denied=false; sendStatus(d); save() end
   elseif action=="add" then local d=selectedDevice(); if d then d.credits=math.max(0,(d.credits or 0)+(tonumber(UI.ask("Add credits",10)) or 0)); sendStatus(d); save() end
   elseif action=="set" then local d=selectedDevice(); if d then d.credits=math.max(0,tonumber(UI.ask("New balance",d.credits or 0)) or 0); sendStatus(d); save() end
