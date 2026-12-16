@@ -28,7 +28,7 @@ function R.run(source,id,UI,context)
   end
   return nil,"The server did not respond before the timeout."
  end
- local env={crystal=api,math=math,string=string,table=table,pairs=pairs,ipairs=ipairs,next=next,type=type,tostring=tostring,tonumber=tonumber,select=select,assert=assert,error=error,pcall=pcall,xpcall=xpcall,unpack=table.unpack}
+ local env={crystal=api,rednet=rednet,os=os,dofile=dofile,peripheral=peripheral,math=math,string=string,table=table,pairs=pairs,ipairs=ipairs,next=next,type=type,tostring=tostring,tonumber=tonumber,select=select,assert=assert,error=error,pcall=pcall,xpcall=xpcall,unpack=table.unpack}
  local chunk,err=load(source,"@"..tostring(id),"t",env)
  if not chunk then return false,err end
  local ok,entry=pcall(chunk)
