@@ -8,6 +8,7 @@ for k,v in pairs(defaults) do if db.billing[k]==nil then db.billing[k]=v end end
 local modem=Net.open(); local online={}; local idle={}; local screen="home"; local selected=nil; local page=1
 local APPROOT="/CrystalOS/app_repository"
 local transfers={}
+local save,find
 db.ownerMessages=db.ownerMessages or {}
 db.groups=db.groups or {}
 db.codes=db.codes or {}
@@ -85,8 +86,8 @@ local function serveApps(id,kind,data)
  end
 end
 
-local function save() Store.save("/CrystalOS/server.dat",db) end
-local function find(id) for _,d in ipairs(db.devices) do if d.id==id then return d end end end
+save=function() Store.save("/CrystalOS/server.dat",db) end
+find=function(id) for _,d in ipairs(db.devices) do if d.id==id then return d end end end
 local function deviceRules(d)
  d.billing=d.billing or {}
  for k,v in pairs(defaults) do if d.billing[k]==nil then d.billing[k]=v end end
@@ -276,13 +277,13 @@ while true do
   elseif type(action)=="string" and action:match("^editapp:") then local id=action:sub(9); if safeId(id) then
     local aw,ah=UI.frame("APP ACTIONS",id)
     local ex=UI.button(2,6,20,"EDIT SOURCE","edit",colors.blue,2)
-    local disk=UI.button(2,9,20,"CREATE APP DISK","disk",colors.green,2)
+    local diskButton=UI.button(2,9,20,"CREATE APP DISK","disk",colors.green,2)
     local back=UI.button(2,ah-2,14,"BACK","back",colors.gray,2)
-    local act=UI.click({ex,disk,back})
+    local act=UI.click({ex,diskButton,back})
     if act=="edit" then shell.run("edit",fs.combine(APPROOT,id).."/main.lua")
     elseif act=="disk" then
      local app=readApp(id); local drive
-     for _,side in ipairs(peripheral.getNames()) do if peripheral.getType(side)=="drive" and disk.isPresent(side) then drive=side; break end end
+     for _,side in ipairs(peripheral.getNames()) do if peripheral.getType(side)=="drive" and peripheral.call(side,"isDiskPresent") then drive=side; break end end
      if app and drive then
       local root=peripheral.call(drive,"getMountPath")
       if root then
