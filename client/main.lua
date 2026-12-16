@@ -431,7 +431,10 @@ local function appOpen(app)
  if state.serverId then Net.send(state.serverId,"usage",{app=app}) end
 end
 local function shutdown()
- term.redirect(localTerm); localTerm.setBackgroundColor(colors.black); localTerm.clear(); return true
+ term.redirect(localTerm)
+ localTerm.setBackgroundColor(colors.black)
+ localTerm.clear()
+ os.shutdown()
 end
 local function runDesktop()
 UI.animate()
