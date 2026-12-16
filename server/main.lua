@@ -8,6 +8,7 @@ for k,v in pairs(defaults) do if db.billing[k]==nil then db.billing[k]=v end end
 local modem=Net.open(); local online={}; local idle={}; local screen="home"; local selected=nil; local page=1
 local APPROOT="/CrystalOS/app_repository"
 local transfers={}
+db.ownerMessages=db.ownerMessages or {}
 db.groups=db.groups or {}
 db.codes=db.codes or {}
 fs.makeDir(APPROOT)
@@ -145,6 +146,9 @@ local function network(id,kind,data)
   local d=find(id)
   if d and d.approved and (d.credits or 0)>0 then serveApps(id,kind,data)
   else Net.send(id,"app_error",{message="Access denied or no credits. Ask the server administrator to authorize this device and add credits."}) end
+ elseif id and kind=="store_message" then
+  local d=find(id)
+  if d then db.ownerMessages[#db.ownerMessages+1]={from=d.name,code=ensureCode(d),app=tostring(data.app or ""),text=tostring(data.text or ""):sub(1,300),stamp=os.epoch("utc")}; save() end
  elseif id and kind=="chat_sync" then
   local d=find(id); if d then Net.send(id,"chat_history",{messages=d.messages or {},groups=db.groups,code=ensureCode(d)}) end
  elseif id and kind=="chat_send" then relayChat(id,data)
@@ -201,6 +205,13 @@ local function draw()
   buttons[#buttons+1]=UI.button(2,h-3,12,"PREVIOUS","prev",colors.gray)
   buttons[#buttons+1]=UI.button(16,h-3,12,"NEXT","next",colors.gray)
   buttons[#buttons+1]=UI.button(math.max(2,w-13),h-3,12,"APP STORE","apps",colors.purple)
+  buttons[#buttons+1]=UI.button(30,h-3,12,"MESSAGES","messages",colors.teal)
+ elseif screen=="messages" then
+  UI.label(2,4,"CLIENT REQUESTS",colors.cyan)
+  local msgs=db.ownerMessages or {}
+  for i=math.max(1,#msgs-7),#msgs do local m=msgs[i]; UI.label(2,5+(i-math.max(1,#msgs-7))*2,tostring(m.from).." ["..tostring(m.code).."]",colors.yellow); UI.label(2,6+(i-math.max(1,#msgs-7))*2,tostring(m.app)..": "..tostring(m.text),colors.white) end
+  buttons[#buttons+1]=UI.button(2,h-3,14,"CLEAR","clearmessages",colors.red)
+  buttons[#buttons+1]=UI.button(math.max(2,w-13),h-3,12,"BACK","back",colors.gray)
  elseif screen=="apps" then
   UI.label(2,4,"SERVER APPLICATION LIBRARY",colors.cyan)
   UI.label(2,5,"Create Lua apps for authorized client computers.",colors.lightGray)
@@ -259,6 +270,8 @@ while true do
   elseif action=="back" then screen=screen=="billing" and "device" or "home"
   elseif action=="billing" then screen="billing"
   elseif action=="apps" then screen="apps"
+  elseif action=="messages" then screen="messages"
+  elseif action=="clearmessages" then db.ownerMessages={}; save()
   elseif action=="createapp" then createApp()
   elseif type(action)=="string" and action:match("^editapp:") then local id=action:sub(9); if safeId(id) then
     local aw,ah=UI.frame("APP ACTIONS",id)
