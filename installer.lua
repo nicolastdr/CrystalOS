@@ -1,5 +1,5 @@
--- Crystal OS installer 0.2.4
-local VERSION="0.2.4"
+-- Crystal OS installer 0.3.0
+local VERSION="0.3.0"
 local BASE="https://raw.githubusercontent.com/nicolastdr/CrystalOS/main/"
 local function fetch(path)
   local response,err=http.get(BASE..path.."?v="..VERSION,nil,true)
@@ -39,11 +39,13 @@ local ok,err=pcall(function()
   end
   local wanted={}
   for _,p in ipairs(list) do
-    if p:match("^common/") or (choice=="client" and p:match("^client/")) or (choice=="server" and p:match("^server/")) then
+    if p:match("^common/") or p:match("^apps/") or (choice=="client" and p:match("^client/")) or (choice=="server" and p:match("^server/")) then
       wanted[#wanted+1]=p
     end
   end
   fs.makeDir("/CrystalOS")
+  fs.makeDir("/CrystalOS/apps")
+  fs.makeDir("/CrystalOS/arquivos do usuario")
   for i,p in ipairs(wanted) do
     term.setBackgroundColor(colors.black); term.clear()
     term.setCursorPos(2,3); term.setTextColor(colors.cyan); print("CRYSTAL OS | ATUALIZANDO "..VERSION)
