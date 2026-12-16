@@ -1,21 +1,23 @@
-# Crystal OS
+# Crystal OS — projeto novo
 
-Sistema operacional modular para CC:Tweaked. Esta é a versão inicial 0.1.0.
+Crystal OS está sendo reconstruído do zero para CC:Tweaked. O cliente e o servidor são programas distintos: o cliente tem uma interface de aplicativos; o servidor é somente um painel de administração da rede.
 
 ## Instalação
-No computador do Minecraft, execute:
+No computador CC:Tweaked com HTTP habilitado, execute:
 `wget run https://raw.githubusercontent.com/nicolastdr/CrystalOS/main/installer.lua`
 
-O instalador baixa os módulos oficiais do repositório, pergunta se o computador será servidor ou cliente e configura a inicialização.
+O instalador pergunta se este computador será CLIENTE ou SERVIDOR e baixa somente os arquivos daquele perfil.
 
-Requisitos: CC:Tweaked com HTTP habilitado e um modem para recursos de rede. O modo local funciona sem modem.
+## Controles
+A navegação da interface é feita por botões clicáveis com mouse/touch. O teclado é usado apenas para campos de texto e números.
 
-## Estado da versão 0.1.0
-- Inicialização e carregamento modular.
-- Interface de desktop básica, compatível com terminal e monitor.
-- Gerenciador de arquivos, terminal, configurações e informações do sistema.
-- Descoberta básica de modem/Rednet e configuração do papel servidor/cliente.
-- Ainda não inclui pareamento seguro, loja remota, atualizador automático nem administração remota. Esses recursos não são anunciados como prontos.
+## Primeira etapa
+- Interface gráfica baseada em botões.
+- Cliente e servidor com telas diferentes.
+- Solicitação de acesso, autorização e negação.
+- Registro persistente de computadores conhecidos.
+- Configuração do modo de cobrança: tempo, uso ou plano.
+- Configurações editáveis pelo painel do servidor.
 
-## Atualização
-Execute novamente o instalador para baixar os arquivos da versão publicada. Faça backup de /CrystalOS antes de reinstalar.
+## Limitações desta etapa
+O protocolo de rede e o controle de créditos são uma primeira implementação. Ainda precisam de endurecimento de segurança, testes com vários computadores reais e validação de cenários de queda de energia/rede. Não use esta versão para cobrar créditos reais ou armazenar dados sensíveis.

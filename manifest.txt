@@ -1,5 +1,7 @@
-0.1.0
-system/kernel.lua
-system/ui.lua
-system/apps.lua
-system/network.lua
+0.2.0
+common/ui.lua
+common/storage.lua
+common/network.lua
+client/main.lua
+client/apps.lua
+server/main.lua

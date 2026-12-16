@@ -1,68 +1,74 @@
--- Crystal OS Installer 0.1.0
+-- Crystal OS NEW installer
 local BASE = "https://raw.githubusercontent.com/nicolastdr/CrystalOS/main/"
-local ROOT = "/CrystalOS"
-local function say(s) print("[Crystal OS] " .. s) end
-local function get(url)
-  if not http then error("HTTP está desativado nas configurações do CC:Tweaked.") end
-  local r, err = http.get(url, nil, true)
-  if not r then error("Falha ao baixar " .. url .. ": " .. tostring(err)) end
-  local body = r.readAll()
-  r.close()
-  return body
+local function fetch(path)
+  local response, err = http.get(BASE .. path, nil, true)
+  if not response then error("Download falhou: " .. path .. " (" .. tostring(err) .. ")") end
+  local data = response.readAll()
+  response.close()
+  return data
 end
 local function save(path, data)
   local dir = fs.getDir(path)
   if dir ~= "" and not fs.exists(dir) then fs.makeDir(dir) end
-  local h = fs.open(path, "w")
-  if not h then error("Não foi possível gravar " .. path) end
+  local h = assert(fs.open(path, "w"), "Não foi possível gravar " .. path)
   h.write(data)
   h.close()
 end
-local ok, err = pcall(function()
-  term.clear()
-  term.setCursorPos(1, 1)
-  say("Instalador 0.1.0")
-  say("Verificando conexão...")
-  local manifest = get(BASE .. "manifest.txt")
-  local lines = {}
-  for line in manifest:gmatch("[^\r\n]+") do
-    if line ~= "" and not line:match("^#") then lines[#lines + 1] = line end
+if not http then printError("Ative HTTP nas configurações do CC:Tweaked."); return end
+term.clear()
+term.setCursorPos(2, 2)
+print("CRYSTAL OS | INSTALADOR")
+print("Uma instalação nova, independente dos sistemas anteriores.")
+print("")
+print("Escolha o perfil:")
+print("[ CLIENTE ]   [ SERVIDOR ]")
+print("Clique em um botão ou use C/S.")
+local choice
+while not choice do
+  local e, a = os.pullEvent()
+  if e == "mouse_click" then
+    if a == 1 then
+      local _, y = term.getCursorPos()
+      if y <= 6 then choice = "client" end
+    end
+  elseif e == "char" then
+    if a:lower() == "c" then choice = "client" elseif a:lower() == "s" then choice = "server" end
   end
-  local version = table.remove(lines, 1)
-  if not version then error("Manifesto vazio ou inválido.") end
-  say("Versão disponível: " .. version)
-  print("Tipo deste computador:")
-  print("1 - Servidor")
-  print("2 - Cliente")
-  write("Escolha [1/2]: ")
-  local choice = read()
-  while choice ~= "1" and choice ~= "2" do
-    write("Digite 1 ou 2: ")
-    choice = read()
+  if not choice then
+    term.setCursorPos(2, 6); term.clearLine()
+    term.setTextColor(colors.cyan); write("[ CLIENTE ]")
+    term.setCursorPos(18, 6); term.setTextColor(colors.orange); write("[ SERVIDOR ]")
+    term.setTextColor(colors.white)
+    local ev, x, y = os.pullEvent("mouse_click")
+    if y == 6 then choice = x < 17 and "client" or "server" end
   end
-  if fs.exists(ROOT) then
-    print("A pasta " .. ROOT .. " já existe.")
-    write("Substituir os arquivos do sistema? [s/N]: ")
-    local confirm = read()
-    if confirm:lower() ~= "s" then error("Instalação cancelada pelo usuário.") end
-  end
-  fs.makeDir(ROOT)
-  for i, path in ipairs(lines) do
-    say("Baixando " .. path .. " (" .. i .. "/" .. #lines .. ")")
-    save(ROOT .. "/" .. path, get(BASE .. path))
-  end
-  save(ROOT .. "/config.dat", textutils.serialize({
-    version = version,
-    role = choice == "1" and "server" or "client",
-    serverId = nil,
-    monitor = "auto"
-  }))
-  save("/startup.lua", 'shell.run("/CrystalOS/system/kernel.lua")\n')
-  say("Instalação concluída. Reiniciando...")
-  sleep(2)
-  os.reboot()
-end)
-if not ok then
-  printError(err)
-  print("A instalação não foi concluída.")
 end
+local ok, err = pcall(function()
+  local manifest = fetch("manifest.txt")
+  local list, first = {}, true
+  for line in manifest:gmatch("[^\r\n]+") do
+    if first then first = false else list[#list + 1] = line end
+  end
+  local wanted = {}
+  for _, p in ipairs(list) do
+    if p:match("^common/") or (choice == "client" and p:match("^client/")) or (choice == "server" and p:match("^server/")) then
+      wanted[#wanted + 1] = p
+    end
+  end
+  if fs.exists("/CrystalOS") then
+    print("A pasta /CrystalOS existe.")
+    print("Os arquivos do sistema serão substituídos; dados antigos serão mantidos.")
+  end
+  fs.makeDir("/CrystalOS")
+  for i, p in ipairs(wanted) do
+    term.setCursorPos(2, 9)
+    term.clearLine()
+    write("Baixando " .. p .. " (" .. i .. "/" .. #wanted .. ")")
+    save("/CrystalOS/" .. p, fetch(p))
+  end
+  save("/CrystalOS/profile.dat", textutils.serialize({ role = choice, version = "0.2.0" }))
+  save("/startup.lua", 'shell.run("/CrystalOS/' .. choice .. '/main.lua")\n')
+end)
+if not ok then printError(err); print("Instalação incompleta. Nenhum reboot foi executado."); return end
+print("")
+print("Instalação concluída. Reinicie o computador para iniciar o Crystal OS.")
