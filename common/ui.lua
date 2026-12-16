@@ -69,6 +69,7 @@ function U.click(buttons)
    if x and y and U.hit({retry},x,y)=="reconnect" then return "reconnect" end
   else
    local e,a,b,c=os.pullEvent()
+   if e=="peripheral" or e=="peripheral_detach" or e=="monitor_resize" then return "display_event" end
    local x,y
    if e=="mouse_click" then x,y=b,c elseif e=="monitor_touch" then x,y=b,c end
    if x and y then local action=U.hit(buttons,x,y); if action~=nil then return action end end
