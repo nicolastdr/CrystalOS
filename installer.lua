@@ -1,5 +1,5 @@
--- Crystal OS installer 0.9.3
-local VERSION="0.9.3"
+-- Crystal OS installer 0.9.4
+local VERSION="0.9.4"
 local BASE="https://raw.githubusercontent.com/nicolastdr/CrystalOS/main/"
 local ROOT="/CrystalOS"
 local function fetch(path)
