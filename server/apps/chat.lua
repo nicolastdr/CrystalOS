@@ -26,7 +26,7 @@ local function handle(id,kind,data,ctx)
  if kind=="standalone_chat_contacts" then
   local contacts={}
   for _,d in ipairs(ctx.devices()) do
-   if d.id~=id and d.deviceType~="server" and d.role~="server" and ctx.isOnline(d.id) then
+   if d.id~=id and d.approved==true and (tonumber(d.credits) or 0)>0 and d.deviceType~="server" and d.role~="server" and ctx.isOnline(d.id) then
     contacts[#contacts+1]={name=tostring(d.name or ("Computer "..d.id)),code=ctx.ensureCode(d)}
    end
   end
@@ -36,7 +36,7 @@ local function handle(id,kind,data,ctx)
   send(id,"standalone_chat_history",{messages=user(code).messages,code=code})
  elseif kind=="standalone_chat_send" then
   local target=tostring(data.to or ""); local recipient=ctx.findCode(target)
-  if not recipient then send(id,"standalone_chat_error",{message="Contact code not found on this server."}); return true end
+  if not recipient or recipient.approved~=true or (tonumber(recipient.credits) or 0)<=0 then send(id,"standalone_chat_error",{message="Contact not found, not authorized, or out of credits."}); return true end
   if target==code then send(id,"standalone_chat_error",{message="You cannot send a message to yourself."}); return true end
   local body=tostring(data.text or ""):sub(1,300)
   if body=="" then send(id,"standalone_chat_error",{message="The message is empty."}); return true end
