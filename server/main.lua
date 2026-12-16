@@ -8,6 +8,8 @@ for k,v in pairs(defaults) do if db.billing[k]==nil then db.billing[k]=v end end
 local modem=Net.open(); local online={}; local idle={}; local screen="home"; local selected=nil; local page=1
 local APPROOT="/CrystalOS/app_repository"
 local transfers={}
+db.groups=db.groups or {}
+db.codes=db.codes or {}
 fs.makeDir(APPROOT)
 local function safeId(s) return type(s)=="string" and s:match("^[a-z0-9%-]+$") and #s<=24 end
 local function readApp(id)
@@ -89,8 +91,42 @@ local function deviceRules(d)
  for k,v in pairs(defaults) do if d.billing[k]==nil then d.billing[k]=v end end
  return d.billing
 end
+local function makeCode()
+ local alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+ local function letters(n) local out="" for i=1,n do local k=math.random(1,#alphabet); out=out..alphabet:sub(k,k) end return out end
+ return letters(3).."-"..letters(2).."-"..string.format("%03d",math.random(0,999))
+end
+local function ensureCode(d)
+ if d.code and db.codes[d.code]==d.id then return d.code end
+ for _=1,5000 do local c=makeCode(); if not db.codes[c] then d.code=c; db.codes[c]=d.id; return c end end
+ return nil
+end
 local function sendStatus(d)
- if modem then Net.send(d.id,"status",{approved=d.approved==true,credits=d.credits or 0,blocked=not d.approved or (d.credits or 0)<=0}) end
+ if modem then Net.send(d.id,"status",{approved=d.approved==true,credits=d.credits or 0,blocked=not d.approved or (d.credits or 0)<=0,code=ensureCode(d)}) end
+end
+local function findCode(code)
+ local id=db.codes[tostring(code or "")]; return id and find(id) or nil
+end
+local function relayChat(sender,data)
+ local from=find(sender); if not from then return end
+ local packet={from=from.code,name=from.name,text=tostring(data.text or ""):sub(1,300),sticker=data.sticker,group=data.group,stamp=os.epoch("utc")}
+ if packet.text=="" and type(packet.sticker)~="table" then return end
+ local recipients={}
+ if packet.group then
+  local g=db.groups[packet.group]
+  if not g then return end
+  for _,code in ipairs(g.members or {}) do local d=findCode(code); if d then recipients[#recipients+1]=d end end
+ else
+  local target=findCode(data.to)
+  if target then recipients[#recipients+1]=target end
+  recipients[#recipients+1]=from
+ end
+ for _,d in ipairs(recipients) do
+  d.messages=d.messages or {}; d.messages[#d.messages+1]=packet
+  while #d.messages>100 do table.remove(d.messages,1) end
+  if d.id~=sender then Net.send(d.id,"chat_message",packet) end
+ end
+ save()
 end
 local function network(id,kind,data)
  if not modem or not id or type(kind)~="string" then return end
@@ -109,6 +145,14 @@ local function network(id,kind,data)
   local d=find(id)
   if d and d.approved and (d.credits or 0)>0 then serveApps(id,kind,data)
   else Net.send(id,"app_error",{message="Access denied or no credits. Ask the server administrator to authorize this device and add credits."}) end
+ elseif id and kind=="chat_sync" then
+  local d=find(id); if d then Net.send(id,"chat_history",{messages=d.messages or {},groups=db.groups,code=ensureCode(d)}) end
+ elseif id and kind=="chat_send" then relayChat(id,data)
+ elseif id and kind=="chat_group_create" then
+  local d=find(id); local name=tostring(data.name or "Group"):sub(1,24); local members={ensureCode(d)}
+  for _,code in ipairs(data.members or {}) do if findCode(code) then local exists=false; for _,v in ipairs(members) do if v==code then exists=true end end; if not exists then members[#members+1]=code end end end
+  local gid="g"..tostring(os.epoch("utc"))..tostring(math.random(100,999))
+  db.groups[gid]={id=gid,name=name,members=members,owner=d.code}; save(); Net.send(id,"chat_groups",{groups=db.groups})
  elseif id and kind=="usage" then
   local d=find(id)
   if d and d.approved then
@@ -173,6 +217,7 @@ local function draw()
   if not d then screen="home"; return draw() end
   local r=deviceRules(d)
   UI.label(2,4,d.name.."   ID "..d.id,colors.cyan)
+  UI.label(2,7,"CODE: "..tostring(ensureCode(d) or "ERROR"),colors.lightBlue)
   UI.label(2,5,"ACCESS: "..(d.approved and "AUTHORIZED" or "NOT AUTHORIZED"))
   UI.label(2,6,"CREDITS: "..string.format("%.2f",d.credits or 0),colors.yellow)
   UI.label(2,8,"BILLING: "..string.upper(r.mode),colors.lightBlue)
@@ -215,7 +260,26 @@ while true do
   elseif action=="billing" then screen="billing"
   elseif action=="apps" then screen="apps"
   elseif action=="createapp" then createApp()
-  elseif type(action)=="string" and action:match("^editapp:") then local id=action:sub(9); if safeId(id) then shell.run("edit",fs.combine(APPROOT,id).."/main.lua") end
+  elseif type(action)=="string" and action:match("^editapp:") then local id=action:sub(9); if safeId(id) then
+    local aw,ah=UI.frame("APP ACTIONS",id)
+    local ex=UI.button(2,6,20,"EDIT SOURCE","edit",colors.blue,2)
+    local disk=UI.button(2,9,20,"CREATE APP DISK","disk",colors.green,2)
+    local back=UI.button(2,ah-2,14,"BACK","back",colors.gray,2)
+    local act=UI.click({ex,disk,back})
+    if act=="edit" then shell.run("edit",fs.combine(APPROOT,id).."/main.lua")
+    elseif act=="disk" then
+     local app=readApp(id); local drive
+     for _,side in ipairs(peripheral.getNames()) do if peripheral.getType(side)=="drive" and disk.isPresent(side) then drive=side; break end end
+     if app and drive then
+      local root=peripheral.call(drive,"getMountPath")
+      if root then
+       local f=fs.open(root.."/crystal_app.dat","w")
+       if f then f.write(textutils.serialize({id=app.id,name=app.name,description=app.description,version=app.version,code=app.code})); f.close(); UI.frame("APP DISK CREATED","REMOVE THE DISK") else UI.frame("DISK ERROR","CANNOT WRITE") end
+      end
+     else UI.frame("INSERT A DISK","NO DISK DRIVE FOUND") end
+     sleep(1)
+    end
+   end
   elseif action=="toggle" then local d=selectedDevice(); if d then d.approved=not d.approved; d.denied=false; if d.approved and (tonumber(d.credits) or 0)<=0 then d.credits=tonumber(db.billing.planCredits) or 100 end; sendStatus(d); save() end
   elseif action=="add" then local d=selectedDevice(); if d then d.credits=math.max(0,(d.credits or 0)+(tonumber(UI.ask("Add credits",10)) or 0)); sendStatus(d); save() end
   elseif action=="set" then local d=selectedDevice(); if d then d.credits=math.max(0,tonumber(UI.ask("New balance",d.credits or 0)) or 0); sendStatus(d); save() end
