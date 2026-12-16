@@ -20,15 +20,48 @@ local function sendHello()
   if state.serverId then Net.send(state.serverId,"hello",payload) else Net.broadcast("hello",payload) end
  end
 end
-local function refresh()
- if not modem then return end
- sendHello()
- local id,kind,data=Net.receive(1)
- if kind=="status" and (not state.serverId or id==state.serverId) then
-  state.serverId=id; state.approved=data.approved==true; state.credits=tonumber(data.credits) or 0
-  state.blocked=data.blocked==true or not state.approved or state.credits<=0; save()
+local lastStatus=0
+local lastHello=0
+local function applyStatus(id,data)
+ if state.serverId and id~=state.serverId then return end
+ state.serverId=id
+ state.approved=data.approved==true
+ state.credits=tonumber(data.credits) or 0
+ state.blocked=data.blocked==true or not state.approved or state.credits<=0
+ lastStatus=os.clock()
+ save()
+end
+local function watchdog()
+ local timer=os.startTimer(0.5)
+ while true do
+  local e,a,b,c=os.pullEventRaw()
+  if e=="rednet_message" then
+   local id,msg=a,b
+   if type(msg)=="table" and msg.channel==Net.channel and msg.kind=="status" and type(msg.data)=="table" then
+    applyStatus(id,msg.data)
+   end
+  elseif e=="timer" and a==timer then
+   if os.clock()-lastHello>=2 then
+    modem=Net.open()
+    if modem then sendHello() end
+    lastHello=os.clock()
+   end
+   if not modem or lastStatus==0 or os.clock()-lastStatus>6 then
+    state.blocked=true
+   end
+   timer=os.startTimer(0.5)
+  elseif e=="peripheral_detach" then
+   local name=a
+   if peripheral.getType(name)=="modem" or name==modem then
+    modem=nil; state.blocked=true; lastStatus=0
+   end
+  elseif e=="peripheral" then
+   modem=Net.open()
+   if modem then lastHello=0 end
+  end
  end
 end
+UI.setAccessGuard(function() return state.approved and not state.blocked and modem~=nil and lastStatus>0 and os.clock()-lastStatus<=6 end)
 local function setDisplay(mode)
  if mode=="computer" then
   term.redirect(localTerm); activeTerm=localTerm; activeMonitor=nil; state.display="computer"; save(); return true
@@ -171,9 +204,9 @@ end
 local function shutdown()
  term.redirect(localTerm); localTerm.setBackgroundColor(colors.black); localTerm.clear(); return true
 end
+local function runDesktop()
 UI.animate()
 while true do
- refresh()
  local w,h=UI.frame("DESKTOP","v"..tostring(profile.version))
  UI.label(2,4,state.name,colors.cyan)
  UI.label(2,5,(modem and "ONLINE" or "OFFLINE").."  |  CREDITS "..string.format("%.1f",state.credits),colors.lightBlue)
@@ -200,3 +233,5 @@ while true do
  elseif action=="display" then if activeMonitor then setDisplay("computer") else setDisplay("monitor") end
  elseif action=="power" then shutdown(); return end
 end
+end
+parallel.waitForAny(runDesktop,watchdog)
