@@ -1,4 +1,4 @@
-0.9.3
+0.9.4
 common/ui.lua
 common/storage.lua
 common/network.lua
@@ -13,7 +13,3 @@ server/apps/chat.lua
 app_repository/chat/main.lua
 app_repository/chat/app.dat
 
-client/turtle_app.lua
-turtle/turtle_agent.lua
-app_repository/turtles/main.lua
-app_repository/turtles/app.dat
