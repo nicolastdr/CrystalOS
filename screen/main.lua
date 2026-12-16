@@ -199,7 +199,9 @@ local function settings()
 end
 local function desktop()
  while true do
-  if not monitorTerm then showWaiting(); os.pullEvent("peripheral"); attachMonitor() end
+  if not monitorTerm then
+   if not attachMonitor() then showWaiting(); os.pullEvent("peripheral"); attachMonitor() end
+  end
   local w,h=UI.frame("CRYSTAL OS","SCREEN MODE  "..tostring(profile.version))
   UI.label(2,4,state.name,colors.cyan)
   UI.label(2,5,(accessOK() and "ONLINE" or "LOCKED").." | CREDITS "..string.format("%.1f",state.credits),accessOK() and colors.lime or colors.red)
@@ -215,7 +217,10 @@ local function desktop()
   end
   buttons[#buttons+1]=UI.button(math.max(2,w-12),h-2,10,"POWER","power",colors.red,2)
   local a=UI.click(buttons)
-  if a=="reconnect" then state.serverId=nil; state.approved=false; state.blocked=true; lastStatus=0; modem=Net.open(); sendHello(); lastHello=os.clock(); save()
+  if a=="display_event" then
+   if not monitorName or not peripheral.isPresent(monitorName) then detachMonitor() end
+   if not monitorTerm then attachMonitor() else attachMonitor() end
+  elseif a=="reconnect" then state.serverId=nil; state.approved=false; state.blocked=true; lastStatus=0; modem=Net.open(); sendHello(); lastHello=os.clock(); save()
   elseif a=="files" and accessOK() then fileBrowser()
   elseif a=="tasks" then taskManager()
   elseif a=="notices" then notificationsApp()
