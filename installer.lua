@@ -1,7 +1,8 @@
--- Crystal OS NEW installer
+-- Crystal OS installer 0.2.1
+local VERSION="0.2.1"
 local BASE="https://raw.githubusercontent.com/nicolastdr/CrystalOS/main/"
 local function fetch(path)
-  local response,err=http.get(BASE..path,nil,true)
+  local response,err=http.get(BASE..path.."?v="..VERSION,nil,true)
   if not response then error("Download falhou: "..path.." ("..tostring(err)..")") end
   local data=response.readAll(); response.close(); return data
 end
@@ -15,7 +16,7 @@ if not http then printError("Ative HTTP nas configurações do CC:Tweaked."); re
 local choice
 while not choice do
   term.setBackgroundColor(colors.black); term.clear()
-  term.setCursorPos(2,2); term.setTextColor(colors.cyan); print("◆ CRYSTAL OS")
+  term.setCursorPos(2,2); term.setTextColor(colors.cyan); print("◆ CRYSTAL OS "..VERSION)
   term.setCursorPos(2,4); term.setTextColor(colors.white); print("Escolha o tipo deste computador:")
   term.setCursorPos(3,7); term.setBackgroundColor(colors.blue); write("       CLIENTE       ")
   term.setCursorPos(27,7); term.setBackgroundColor(colors.orange); write("       SERVIDOR      ")
@@ -25,11 +26,9 @@ while not choice do
   if e=="mouse_click" and button==1 and y==7 then
     if x>=3 and x<23 then choice="client"
     elseif x>=27 and x<48 then choice="server" end
-  elseif e=="monitor_touch" then
-    if y==7 then
-      if x>=3 and x<23 then choice="client"
-      elseif x>=27 and x<48 then choice="server" end
-    end
+  elseif e=="monitor_touch" and y==7 then
+    if x>=3 and x<23 then choice="client"
+    elseif x>=27 and x<48 then choice="server" end
   end
 end
 local ok,err=pcall(function()
@@ -47,14 +46,14 @@ local ok,err=pcall(function()
   fs.makeDir("/CrystalOS")
   for i,p in ipairs(wanted) do
     term.setBackgroundColor(colors.black); term.clear()
-    term.setCursorPos(2,3); term.setTextColor(colors.cyan); print("CRYSTAL OS | INSTALANDO")
+    term.setCursorPos(2,3); term.setTextColor(colors.cyan); print("CRYSTAL OS | ATUALIZANDO "..VERSION)
     term.setCursorPos(2,6); term.setTextColor(colors.white); write("Baixando "..p.." ("..i.."/"..#wanted..")")
     save("/CrystalOS/"..p,fetch(p))
   end
-  save("/CrystalOS/profile.dat",textutils.serialize({role=choice,version="0.2.0"}))
+  save("/CrystalOS/profile.dat",textutils.serialize({role=choice,version=VERSION}))
   save("/startup.lua",'shell.run("/CrystalOS/'..choice..'/main.lua")\n')
 end)
-if not ok then printError(err); print("Instalação incompleta. Nenhum reboot foi executado."); return end
+if not ok then printError(err); print("Atualização incompleta. Os dados cadastrados foram preservados."); return end
 term.setBackgroundColor(colors.black); term.clear(); term.setCursorPos(2,4)
-print("Instalação concluída!")
-print("Reinicie o computador para iniciar o Crystal OS.")
+print("Crystal OS "..VERSION.." instalado.")
+print("Reinicie o computador.")
