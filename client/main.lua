@@ -29,6 +29,7 @@ local lastHello=0
 local function applyStatus(id,data)
  if state.serverId and id~=state.serverId then return end
  state.serverId=id
+ state.code=data.code or state.code
  state.approved=data.approved==true
  state.credits=tonumber(data.credits) or 0
  state.blocked=data.blocked==true or not state.approved or state.credits<=0
@@ -43,7 +44,7 @@ local function watchdog()
    local id,msg=a,b
    if type(msg)=="table" and msg.channel==Net.channel then
     if msg.kind=="status" and type(msg.data)=="table" then applyStatus(id,msg.data)
-    elseif msg.kind=="app_catalog" or msg.kind=="app_package" or msg.kind=="app_error" or msg.kind=="app_transfer_start" or msg.kind=="app_transfer_line" or msg.kind=="app_transfer_end" then os.queueEvent("crystal_app_message",msg.kind,msg.data or {}) end
+    elseif msg.kind=="chat_history" or msg.kind=="chat_message" or msg.kind=="chat_groups" or msg.kind=="app_catalog" or msg.kind=="app_error" then os.queueEvent("crystal_app_message",msg.kind,msg.data or {}) end
    end
   elseif e=="timer" and a==timer then
    if os.clock()-lastHello>=1 then
@@ -244,88 +245,63 @@ local function appDrawer()
    local a=list[i]; local y=6+(i-1)*3
    UI.label(2,y,a.name,colors.white)
    buttons[#buttons+1]=UI.button(math.max(2,w-25),y,10,"OPEN","open:"..a.id,colors.blue,2)
-   local pinned=false
-   for _,v in ipairs(state.homeApps) do if v==a.id then pinned=true end end
+   local pinned=false; for _,v in ipairs(state.homeApps) do if v==a.id then pinned=true end end
    buttons[#buttons+1]=UI.button(math.max(13,w-14),y,12,pinned and "REMOVE" or "ADD HOME",pinned and ("unpin:"..a.id) or ("pin:"..a.id),pinned and colors.gray or colors.green,2)
   end
   buttons[#buttons+1]=UI.button(2,h-2,14,"APP STORE","store",colors.purple,2)
-  buttons[#buttons+1]=UI.button(math.max(17,w-13),h-2,12,"BACK","back",colors.gray,2)
+  buttons[#buttons+1]=UI.button(18,h-2,12,"CHAT","chat",colors.teal,2)
+  buttons[#buttons+1]=UI.button(math.max(31,w-12),h-2,10,"BACK","back",colors.gray,2)
   local a=UI.click(buttons)
   if a=="back" then return
+  elseif a=="chat" then
+   local Messenger=dofile("/CrystalOS/client/messenger.lua")
+   Messenger.run(state,waitAppMessage); save()
   elseif a=="store" then
-   -- open store and return to the drawer
-   local old=screen; screen="store"
-   local sw,sh=UI.frame("APP STORE","SERVER")
    local catalog,err=requestCatalog()
    if not catalog then waitBack("STORE UNAVAILABLE",{tostring(err)})
    else
-    local b={}; UI.label(2,4,"Applications hosted by your server",colors.cyan)
-    for i=1,math.min(#catalog,math.max(1,sh-10)) do
-     local item=catalog[i]; local y=6+(i-1)*2
-     UI.label(2,y,item.name.."  v"..tostring(item.version),colors.white)
-     b[#b+1]=UI.button(math.max(2,sw-14),y,12,"DETAILS","detail:"..item.id,colors.blue,1)
-    end
-    b[#b+1]=UI.button(2,sh-2,12,"BACK","back",colors.gray,2)
-    local choice=UI.click(b)
-    if type(choice)=="string" and choice:match("^detail:") then
-     local id=choice:sub(8); local selected
-     for _,v in ipairs(catalog) do if v.id==id then selected=v end end
-     if selected then
-      local dw,dh=UI.frame(selected.name,"APP DETAILS")
-      UI.label(2,4,selected.description or "No description.",colors.lightGray)
-      local install=UI.button(2,dh-5,math.min(18,dw-3),"INSTALL","install",colors.green,2)
-      local cancel=UI.button(22,dh-5,math.min(14,dw-23),"BACK","back",colors.gray,2)
-      if UI.click({install,cancel})=="install" then
-       Net.send(state.serverId,"app_install_request",{id=id})
-       UI.frame("CONNECTING","REQUESTING APP")
-       local kind,data,why=waitAppMessage(15)
-       if kind=="app_transfer_start" and data.id==id then
-        local base=fs.combine(INSTALLED,id); fs.makeDir(base)
-        local temp=base.."/main.lua.part"
-        local f=fs.open(temp,"w")
-        local received=0; local total=tonumber(data.total) or 0
-        local failed=nil
-        while received<total do
-         local k,d,e=waitAppMessage(15)
-         if k=="app_transfer_line" and d.id==id and tonumber(d.index)==received+1 and type(d.line)=="string" then
-          f.write(d.line.."\\n"); received=received+1
-          Net.send(state.serverId,"app_chunk_ack",{id=id,index=received})
-          UI.frame("INSTALLING","LINE "..received.." / "..total)
-         elseif k=="app_error" then failed=d.message or "Server rejected transfer."; break
-         elseif k=="app_transfer_end" then break
-         else failed=e or "Transfer interrupted."; break end
-        end
-        if not failed then
-         local k,d,e=waitAppMessage(15)
-         if k~="app_transfer_end" or d.id~=id then failed=e or "Server did not finish transfer." end
-        end
-        f.close()
-        if not failed and received==total then
-         fs.move(temp,base.."/main.lua")
-         Store.save(base.."/app.dat",{id=id,name=data.name or id,description=data.description or "",version=data.version or "1.0"})
-         UI.frame("INSTALL COMPLETE","READY"); sleep(0.5)
-         local ow,oh=UI.frame("WHAT NEXT?","INSTALLED")
-         local open=UI.button(2,7,math.min(20,ow-3),"OPEN APP","open",colors.blue,2)
-         local add=UI.button(2,10,math.min(24,ow-3),"ADD TO HOME","pin",colors.green,2)
-         local back=UI.button(2,oh-2,14,"BACK","back",colors.gray,2)
-         local nextAction=UI.click({open,add,back})
-         if nextAction=="open" then runInstalled(id) elseif nextAction=="pin" then pinApp(id) end
-        else
-         if fs.exists(temp) then fs.delete(temp) end
-         waitBack("INSTALL FAILED",{tostring(failed or "Incomplete transfer.")})
-        end
-       else waitBack("INSTALL FAILED",{tostring((data and data.message) or why or "Server did not start transfer.")}) end
+    local page=1
+    while true do
+     local sw,sh=UI.frame("APP STORE","CATALOG ONLY")
+     UI.label(2,4,"Install requires the app's special disk.",colors.lightGray)
+     local b={}; local perPage=math.max(1,math.min(5,math.floor((sh-10)/2)))
+     local pages=math.max(1,math.ceil(#catalog/perPage)); page=math.max(1,math.min(page,pages))
+     for i=(page-1)*perPage+1,math.min(#catalog,page*perPage) do
+      local item=catalog[i]; local y=6+((i-1)%perPage)*2
+      UI.label(2,y,item.name.."  v"..tostring(item.version),colors.white)
+      b[#b+1]=UI.button(math.max(2,sw-14),y,12,"DETAILS","detail:"..item.id,colors.blue,1)
+     end
+     UI.label(2,sh-4,"PAGE "..page.."/"..pages,colors.gray)
+     b[#b+1]=UI.button(2,sh-2,10,"PREV","prev",colors.gray,1)
+     b[#b+1]=UI.button(14,sh-2,10,"NEXT","next",colors.gray,1)
+     b[#b+1]=UI.button(math.max(2,sw-12),sh-2,10,"BACK","back",colors.gray,1)
+     local choice=UI.click(b)
+     if choice=="back" then break
+     elseif choice=="prev" then page=math.max(1,page-1)
+     elseif choice=="next" then page=math.min(pages,page+1)
+     elseif type(choice)=="string" and choice:match("^detail:") then
+      local id=choice:sub(8); local selected
+      for _,v in ipairs(catalog) do if v.id==id then selected=v end end
+      if selected then
+       local dw,dh=UI.frame(selected.name,"APP DETAILS")
+       UI.label(2,4,selected.description or "No description.",colors.lightGray)
+       UI.label(2,6,"Version: "..tostring(selected.version),colors.cyan)
+       UI.label(2,8,"A special disk is required to install.",colors.orange)
+       local install=UI.button(2,dh-5,18,"INSTALL","disabled",colors.gray,2)
+       local message=UI.button(22,dh-5,18,"MESSAGE","message",colors.blue,2)
+       local back=UI.button(2,dh-2,12,"BACK","back",colors.gray,1)
+       local act=UI.click({install,message,back})
+       if act=="message" then
+        local msg=UI.ask("Message to server owner","Hello, I would like this app: "..selected.name)
+        if msg and msg~="" then Net.send(state.serverId,"store_message",{app=selected.name,text=msg}); waitBack("MESSAGE SENT",{"The server owner can read your request."}) end
+       end
       end
      end
     end
    end
-   screen=old
   elseif type(a)=="string" and a:match("^open:") then runInstalled(a:sub(6))
-  elseif type(a)=="string" and a:match("^pin:") then
-   pinApp(a:sub(5))
-  elseif type(a)=="string" and a:match("^unpin:") then
-   local id=a:sub(7); for i=#state.homeApps,1,-1 do if state.homeApps[i]==id then table.remove(state.homeApps,i) end end; save()
-  end
+  elseif type(a)=="string" and a:match("^pin:") then pinApp(a:sub(5))
+  elseif type(a)=="string" and a:match("^unpin:") then local id=a:sub(7); for i=#state.homeApps,1,-1 do if state.homeApps[i]==id then table.remove(state.homeApps,i) end end; save() end
  end
 end
 
