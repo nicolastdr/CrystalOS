@@ -63,21 +63,29 @@ local function keyboard(prompt,default)
   local y=8
   for _,line in ipairs(keyRows) do
    local count=#line
-   local bw=math.max(1,math.floor((w-4)/count)-1)
-   local total=count*bw+(count-1)
+   local gap=w>=26 and 1 or 0
+   local bw=math.max(1,math.floor((w-4-(count-1)*gap)/count))
+   local total=count*bw+(count-1)*gap
    local x=math.max(2,math.floor((w-total)/2)+1)
    for i=1,count do
     local ch=line:sub(i,i)
     if shift and ch:match("%a") then ch=ch:upper() end
-    buttons[#buttons+1]=UI.button(x+(i-1)*(bw+1),y,bw,ch,"key:"..ch,colors.blue,2)
+    buttons[#buttons+1]=UI.button(x+(i-1)*(bw+gap),y,bw,ch,"key:"..ch,colors.blue,2)
    end
    y=y+3
   end
   local bottomY=math.min(h-5,y+1)
-  buttons[#buttons+1]=UI.button(2,bottomY,math.max(6,math.floor(w*0.18)),"SHIFT","shift",colors.purple,2)
-  buttons[#buttons+1]=UI.button(math.floor(w*0.22),bottomY,math.max(8,math.floor(w*0.25)),"SPACE","space",colors.gray,2)
-  buttons[#buttons+1]=UI.button(math.floor(w*0.49),bottomY,math.max(7,math.floor(w*0.2)),"BACK","backspace",colors.orange,2)
-  buttons[#buttons+1]=UI.button(math.max(2,w-10),h-2,9,"ENTER","enter",colors.green,2)
+  if w<24 then
+   buttons[#buttons+1]=UI.button(2,bottomY,3,"SH","shift",colors.purple,2)
+   buttons[#buttons+1]=UI.button(5,bottomY,5,"SPACE","space",colors.gray,2)
+   buttons[#buttons+1]=UI.button(10,bottomY,5,"BK","backspace",colors.orange,2)
+   buttons[#buttons+1]=UI.button(2,h-2,w-3,"ENTER","enter",colors.green,2)
+  else
+   buttons[#buttons+1]=UI.button(2,bottomY,math.max(6,math.floor(w*0.18)),"SHIFT","shift",colors.purple,2)
+   buttons[#buttons+1]=UI.button(math.floor(w*0.22),bottomY,math.max(8,math.floor(w*0.25)),"SPACE","space",colors.gray,2)
+   buttons[#buttons+1]=UI.button(math.floor(w*0.49),bottomY,math.max(7,math.floor(w*0.2)),"BACK","backspace",colors.orange,2)
+   buttons[#buttons+1]=UI.button(math.max(2,w-10),h-2,9,"ENTER","enter",colors.green,2)
+  end
   local action=UI.click(buttons)
   if action=="enter" then return value
   elseif action=="shift" then shift=not shift
@@ -92,13 +100,8 @@ local function sendHello()
  if state.serverId then Net.send(state.serverId,"hello",payload) else Net.broadcast("hello",payload) end
 end
 local function netLoop()
+ local timer=os.startTimer(0.5)
  while true do
-  modem=Net.open()
-  if modem and os.clock()-lastHello>=1 then sendHello(); lastHello=os.clock() end
-  if os.clock()-lastStatus>3 then
-   if not state.blocked then notify("Connection lost","Server heartbeat expired.") end
-   state.blocked=true
-  end
   local e,a,b=os.pullEventRaw()
   if e=="rednet_message" then
    local id,msg=a,b
@@ -111,9 +114,14 @@ local function netLoop()
      notify("Server status",state.blocked and "Access is blocked." or "Access authorized.")
     end
    end
+  elseif e=="timer" and a==timer then
+   if not modem then modem=Net.open() end
+   if modem and os.clock()-lastHello>=1 then sendHello(); lastHello=os.clock() end
+   if os.clock()-lastStatus>3 then state.blocked=true end
+   timer=os.startTimer(0.5)
   elseif e=="peripheral_detach" then
    if a==monitorName then detachMonitor() end
-   modem=Net.open()
+   if a==modem then modem=nil end
   elseif e=="peripheral" then
    modem=Net.open()
    if not monitorTerm then attachMonitor() end
@@ -198,12 +206,12 @@ local function desktop()
   UI.label(2,7,"Display: "..w.." x "..h.." | "..tostring(monitorName),colors.lightGray)
   if not accessOK() then UI.label(2,9,"Waiting for server authorization or credits.",colors.orange) end
   local cols=w>=60 and 4 or (w>=36 and 3 or 2)
-  local bw=math.max(10,math.floor((w-4-(cols-1)*2)/cols))
-  local items={{"FILES","files",colors.blue},{"TASKS","tasks",colors.teal},{"NOTICES","notices",colors.purple},{"SETTINGS","settings",colors.orange},{"NETWORK","network",colors.cyan}}
+  local bw=math.max(5,math.floor((w-4-(cols-1))/cols))
+  local items={{"FILES","files",colors.blue},{"TASKS","tasks",colors.teal},{"ALERTS","notices",colors.purple},{"SETUP","settings",colors.orange},{"NET","network",colors.cyan}}
   local buttons={}
   for i,item in ipairs(items) do
    local col=(i-1)%cols; local row=math.floor((i-1)/cols)
-   buttons[#buttons+1]=UI.button(2+col*(bw+2),11+row*3,bw,item[1],item[2],item[3],2)
+   buttons[#buttons+1]=UI.button(2+col*(bw+1),11+row*3,bw,item[1],item[2],item[3],2)
   end
   buttons[#buttons+1]=UI.button(math.max(2,w-12),h-2,10,"POWER","power",colors.red,2)
   local a=UI.click(buttons)
