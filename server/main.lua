@@ -6,7 +6,7 @@ db.devices=db.devices or {}; db.billing=db.billing or {}
 local defaults={mode="time",timeRate=1,usageRate=1,planCredits=100,planPeriod="daily"}
 for k,v in pairs(defaults) do if db.billing[k]==nil then db.billing[k]=v end end
 local modem=Net.open(); local online={}; local screen="home"; local selected=nil; local page=1
-local APPROOT="/CrystalOS/apps/store"
+local APPROOT="/CrystalOS/app_repository"
 fs.makeDir(APPROOT)
 local function safeId(s) return type(s)=="string" and s:match("^[a-z0-9%-]+$") and #s<=24 end
 local function readApp(id)
