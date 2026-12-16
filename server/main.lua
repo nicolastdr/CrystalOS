@@ -173,7 +173,7 @@ end
 while true do
  billingTick()
  local buttons=draw()
- local e,a,b,c=os.pullEvent()
+ local e,a,b,x,y=os.pullEvent()
  if e=="rednet_message" then
   local sender,msg=a,b
   if type(msg)=="table" and msg.channel==Net.channel then
