@@ -2,7 +2,7 @@ local UI=dofile("/CrystalOS/common/ui.lua")
 local Graphics=dofile("/CrystalOS/common/graphics.lua")
 local Store=dofile("/CrystalOS/common/storage.lua")
 local Net=dofile("/CrystalOS/common/network.lua")
-local profile=Store.load("/CrystalOS/profile.dat",{role="screen",version="0.9.19"})
+local profile=Store.load("/CrystalOS/profile.dat",{role="screen",version="0.9.16"})
 local visual=Store.load("/CrystalOS/visual.dat",{enabled=true,animation="intense",theme="hybrid",density="comfortable",windowMode="hybrid"})
 UI.setVisualConfig(visual)
 local function saveVisual() Store.save("/CrystalOS/visual.dat",visual); UI.setVisualConfig(visual) end
@@ -42,11 +42,9 @@ end
 local function attachMonitor()
  local name,mon,w,h=findMonitor()
  if not name then return false end
- monitorName=name; monitorTerm=mon
- term.redirect(mon)
- pcall(mon.setTextScale,0.5)
+ monitorName=name; monitorTerm=mon; term.redirect(mon); mon.setTextScale(0.5)
  term.setBackgroundColor(colors.black); term.clear()
- notify("Text display connected",name.." | Standard CC:Tweaked monitor mode")
+ notify("Display connected",name.." ("..w.." x "..h..")")
  return true
 end
 local function detachMonitor()
@@ -93,10 +91,8 @@ end
 local function netLoop()
  local timer=os.startTimer(0.5)
  while true do
-  local e,a,b,c=os.pullEventRaw()
-  if e=="monitor_touch" then
-   os.queueEvent("crystal_monitor_touch",a,b,c)
-  elseif e=="rednet_message" then
+  local e,a,b=os.pullEventRaw()
+  if e=="rednet_message" then
    local id,msg=a,b
    if type(msg)=="table" and msg.channel==Net.channel then
     if msg.kind=="status" and type(msg.data)=="table" and (not state.serverId or state.serverId==id) then
@@ -530,35 +526,17 @@ end
 local function desktop()
  while true do
   if not monitorTerm then if not attachMonitor() then showWaiting(); os.pullEvent("peripheral"); attachMonitor() end end
-  local w,h=UI.frame("DASHBOARD","SCREEN MODE "..tostring(profile.version))
-  local G=Graphics
-  local online=accessOK()
-  local hour=math.floor(os.time())%24
-  local minute=math.floor((os.time()-math.floor(os.time()))*60)
-  local clock=string.format("%02d:%02d",hour,minute)
-  UI.label(2,3,"SYSTEM OVERVIEW",colors.cyan)
-  UI.label(math.max(2,w-8),3,clock,colors.lightGray)
-  local gap=2
-  local cardW=math.floor((w-6)/2)
-  local x1=2
-  local x2=x1+cardW+2
-  local topY=4
-  local bottomY=math.max(9,math.floor(h/2)+1)
-  local cardH=4
-  local function card(x,y,title,value,detail,action,buttonText,color)
-   G.panel(x,y,cardW,cardH,colors.black,colors.gray)
-   G.rect(x,y,1,cardH,color)
-   UI.label(x+2,y,title,color)
-   UI.label(x+2,y+1,value,colors.white)
-   UI.label(x+2,y+2,detail,colors.lightGray)
-   return UI.button(x+2,y+3,math.max(1,cardW-4),buttonText,action,color,1)
-  end
-  local buttons={}
-  buttons[#buttons+1]=card(x1,topY,"WORKSPACE","Files/tools","Open system applications","workspace","OPEN",colors.blue)
-  buttons[#buttons+1]=card(x2,topY,"APP STORE","Applications","Server apps","store","BROWSE",colors.purple)
-  buttons[#buttons+1]=card(x1,bottomY,"CONNECTION",online and "CONNECTED" or "LOCKED","Credits "..string.format("%.1f",state.credits),"network","DETAILS",online and colors.lime or colors.red)
-  buttons[#buttons+1]=card(x2,bottomY,"DEVICE","Screen Mode",w.."x"..h,"power","POWER OFF",colors.orange)
-  if not online then UI.label(2,h-1,"Waiting for server authorization or credits.",colors.orange) end
+  local w,h=UI.frame("CRYSTAL OS","SCREEN MODE "..tostring(profile.version))
+  UI.label(2,4,state.name,colors.cyan)
+  UI.label(2,5,(accessOK() and "ONLINE" or "LOCKED").." | CREDITS "..string.format("%.1f",state.credits),accessOK() and colors.lime or colors.red)
+  UI.label(2,7,"Display: "..w.." x "..h.." | "..tostring(monitorName),colors.lightGray)
+  if not accessOK() then UI.label(2,9,"Waiting for server authorization or credits.",colors.orange) end
+  local buttons={
+   UI.button(2,11,math.min(20,w-3),"OPEN WORKSPACE","workspace",colors.blue,2),
+   UI.button(math.max(2,w-20),11,18,"APP STORE","store",colors.purple,2),
+   UI.button(2,14,math.min(20,w-3),"NETWORK","network",colors.teal,2),
+   UI.button(math.max(2,w-20),14,18,"POWER OFF","power",colors.red,2)
+  }
   local a=UI.click(buttons)
   if a=="display_event" then if not monitorName or not peripheral.isPresent(monitorName) then detachMonitor() end; if monitorTerm then attachMonitor() end
   elseif a=="reconnect" then state.serverId=nil; state.approved=false; state.blocked=true; lastStatus=0; modem=Net.open(); sendHello(); lastHello=os.clock(); save()
@@ -568,6 +546,5 @@ local function desktop()
   elseif a=="power" then term.redirect(localTerm); os.shutdown() end
  end
 end
-
 showWaiting()
 parallel.waitForAny(desktop,netLoop)
