@@ -5,6 +5,7 @@ local Net=dofile("/CrystalOS/common/network.lua")
 local profile=Store.load("/CrystalOS/profile.dat",{role="screen",version="0.9.16"})
 local visual=Store.load("/CrystalOS/visual.dat",{enabled=true,animation="intense",theme="hybrid",density="comfortable",windowMode="hybrid"})
 UI.setVisualConfig(visual)
+visual.chartMode=visual.chartMode or "disk"
 local function saveVisual() Store.save("/CrystalOS/visual.dat",visual); UI.setVisualConfig(visual) end
 local state=Store.load("/CrystalOS/client.dat",{name=os.getComputerLabel() or ("Screen "..os.getComputerID()),serverId=nil,approved=false,credits=0,blocked=true})
 local localTerm=term.current()
@@ -475,14 +476,16 @@ local function workspace()
  local page=1
  while true do
   local w,h=UI.frame("CRYSTAL WORKSPACE","ALL TOOLS")
-  local cols=w>=120 and 5 or (w>=90 and 4 or (w>=60 and 3 or 2)); local rows=math.max(1,math.floor((h-8)/3))
+  local tier=(w>=120 and h>=32) and 4 or ((w>=100 and h>=28) and 3 or ((w>=80 and h>=24) and 2 or 1))
+  UI.setDisplayProfile(tier)
+  local cols=tier>=4 and 5 or (tier>=3 and 4 or (tier>=2 and 3 or 2)); local rows=math.max(1,math.floor((h-8)/(tier>=2 and 4 or 3)))
   local per=cols*rows; local pages=math.max(1,math.ceil(#apps/per)); page=math.max(1,math.min(page,pages))
   UI.label(2,4,"One place for your system tools and applications.",colors.lightGray)
   local buttons={}
   for i=(page-1)*per+1,math.min(#apps,page*per) do
    local item=apps[i]; local n=i-(page-1)*per-1; local col=n%cols; local row=math.floor(n/cols)
-   local bw=math.max(7,math.floor((w-4-(cols-1))/cols))
-   buttons[#buttons+1]=UI.button(2+col*(bw+1),6+row*3,bw,item[1],item[2],item[3],2)
+   local bw=math.max(7,math.floor((w-4-(cols-1)*2)/cols))
+   buttons[#buttons+1]=UI.button(2+col*(bw+2),6+row*(tier>=2 and 4 or 3),bw,item[1],item[2],item[3],2)
   end
   UI.label(2,h-4,"PAGE "..page.."/"..pages,colors.gray)
   buttons[#buttons+1]=UI.button(2,h-2,10,"PREVIOUS","prev",colors.gray,1)
@@ -526,6 +529,85 @@ end
 local function desktop()
  while true do
   if not monitorTerm then if not attachMonitor() then showWaiting(); os.pullEvent("peripheral"); attachMonitor() end end
+  local function drawDesktop()
+   local w,h=UI.frame("CRYSTAL OS","SCREEN MODE "..tostring(profile.version))
+   local tier=(w>=120 and h>=32) and 4 or ((w>=100 and h>=28) and 3 or ((w>=80 and h>=24) and 2 or 1))
+   UI.setDisplayProfile(tier)
+   local large=tier>=2
+   UI.label(2,4,state.name,colors.cyan)
+   UI.label(2,5,(accessOK() and "ONLINE" or "LOCKED").." | CREDITS "..string.format("%.1f",state.credits),accessOK() and colors.lime or colors.red)
+   UI.label(2,7,"Display: "..w.." x "..h.." | "..tostring(monitorName),colors.lightGray)
+   if not accessOK() then UI.label(2,9,"Waiting for server authorization or credits.",colors.orange) end
+   local buttons={}
+   if large then
+    buttons={
+     UI.button(2,11,15,"WORKSPACE","workspace",colors.blue,2),
+     UI.button(19,11,14,"APP STORE","store",colors.purple,2),
+     UI.button(2,16,15,"NETWORK","network",colors.teal,2),
+     UI.button(19,16,14,"POWER OFF","power",colors.red,2)
+    }
+    local px=37; local pw=w-px-1
+    Graphics.panel(px,4,pw,h-4,colors.gray,colors.lightBlue)
+    Graphics.text(px+2,5,"SYSTEM OVERVIEW",colors.cyan,colors.gray,pw-4)
+    Graphics.hline(px+2,6,pw-4,colors.blue)
+    Graphics.text(px+2,8,"CONNECTION",colors.lightGray,colors.gray,12)
+    Graphics.text(px+16,8,accessOK() and "ONLINE" or "LOCKED",accessOK() and colors.lime or colors.red,colors.gray,pw-18)
+    Graphics.text(px+2,10,"SERVER ID",colors.lightGray,colors.gray,12)
+    Graphics.text(px+16,10,tostring(state.serverId or "NOT CONNECTED"),colors.white,colors.gray,pw-18)
+    Graphics.text(px+2,12,"CREDITS",colors.lightGray,colors.gray,12)
+    Graphics.text(px+16,12,string.format("%.1f",state.credits),colors.yellow,colors.gray,pw-18)
+    Graphics.hline(px+2,14,pw-4,colors.blue)
+    Graphics.text(px+2,15,"DISPLAY ANALYTICS",colors.cyan,colors.gray,pw-4)
+    local modeButtons={
+     UI.button(px+2,17,10,"DISK","chart_disk",visual.chartMode=="disk" and colors.green or colors.blue,2),
+     UI.button(px+14,17,10,"GRAPH","chart_graph",visual.chartMode=="graph" and colors.green or colors.blue,2)
+    }
+    for _,v in ipairs(modeButtons) do buttons[#buttons+1]=v end
+    local capacity=math.min(100,math.floor((w*h)/(120*32)*100))
+    if visual.chartMode=="graph" then
+     local gh=math.max(4,math.min(8,h-25))
+     Graphics.lineChart(px+2,20,pw-4,gh,os.clock()*1.6)
+     Graphics.text(px+2,21+gh,"LIVE VISUAL PULSE",colors.lightGray,colors.gray,pw-4)
+     Graphics.text(px+2,23+gh,"DISPLAY CAPACITY INDEX: "..capacity.."%",colors.lime,colors.gray,pw-4)
+    else
+     local radius=math.max(2,math.min(5,math.floor((h-22)/2),math.floor((pw-19)/4)))
+     local cy=math.min(h-6,23+radius)
+     Graphics.pieChart(px+8,cy,radius,capacity,os.clock()*0.22)
+     Graphics.text(px+17,cy-2,"DISPLAY CAPACITY",colors.cyan,colors.gray,pw-19)
+     Graphics.text(px+17,cy,""..capacity.."%",colors.lime,colors.gray,pw-19)
+     Graphics.text(px+17,cy+2,"RESOLUTION TIER "..tier.."/4",colors.lightGray,colors.gray,pw-19)
+    end
+    if tier>=4 and h>=36 then
+     Graphics.text(px+2,h-2,"UPTIME "..string.format("%.0f",os.clock()).."s",colors.lightGray,colors.gray,pw-4)
+    end
+   else
+    buttons={
+     UI.button(2,11,math.min(20,w-3),"OPEN WORKSPACE","workspace",colors.blue,2),
+     UI.button(math.max(2,w-20),11,18,"APP STORE","store",colors.purple,2),
+     UI.button(2,14,math.min(20,w-3),"NETWORK","network",colors.teal,2),
+     UI.button(math.max(2,w-20),14,18,"POWER OFF","power",colors.red,2)
+    }
+   end
+   return buttons
+  end
+  local buttons=drawDesktop()
+  local function redraw()
+   local fresh=drawDesktop()
+   for i=#buttons,1,-1 do buttons[i]=nil end
+   for _,button in ipairs(fresh) do buttons[#buttons+1]=button end
+  end
+  local a=UI.click(buttons,visual.enabled and visual.animation~="off" and redraw or nil)
+  if a=="display_event" then if not monitorName or not peripheral.isPresent(monitorName) then detachMonitor() end; if monitorTerm then attachMonitor() end
+  elseif a=="reconnect" then state.serverId=nil; state.approved=false; state.blocked=true; lastStatus=0; modem=Net.open(); sendHello(); lastHello=os.clock(); save()
+  elseif a=="chart_disk" then visual.chartMode="disk"; saveVisual(); redraw()
+  elseif a=="chart_graph" then visual.chartMode="graph"; saveVisual(); redraw()
+  elseif a=="workspace" and accessOK() then workspace()
+  elseif a=="store" and accessOK() then appStore()
+  elseif a=="network" then networkApp()
+  elseif a=="power" then term.redirect(localTerm); os.shutdown() end
+ end
+end
+showWaiting(); os.pullEvent("peripheral"); attachMonitor() end end
   local w,h=UI.frame("CRYSTAL OS","SCREEN MODE "..tostring(profile.version))
   local large=w>=90 and h>=24
   local ultra=w>=120 and h>=32
