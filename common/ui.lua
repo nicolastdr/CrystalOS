@@ -39,21 +39,28 @@ function U.animate() end
 function U.frame(title,subtitle)
  local w,h=term.getSize()
  term.setBackgroundColor(colors.black); term.clear()
- G.rect(1,1,w,h,colors.black)
- local palette={colors.gray,accent(),colors.blue,colors.cyan}
- G.rect(1,1,w,3,colors.gray)
- for y=1,3 do
-  for x=1,w do
-   local index=math.min(#palette,math.floor((x-1)*#palette/math.max(1,w))+1)
-   G.pixel(x,y,palette[index])
+ if visual.enabled then
+  -- Screen Mode: clean two-row header, no gradient strips or shadow lines.
+  G.rect(1,1,w,2,colors.gray)
+  G.rect(1,1,1,2,accent())
+  G.text(2,1,"CRYSTAL",colors.white,colors.gray,7)
+  G.text(2,2,fit(title,w-9),colors.white,colors.gray,w-9)
+  if subtitle and w>#subtitle+8 then
+   G.text(w-#subtitle-5,2,subtitle,colors.white,colors.gray,#subtitle)
   end
+  U.button(w-5,1,4,"X","back",colors.red,1)
+ else
+  -- Standard compact header for Client/Server/Mobile.
+  fill(1,1,w,1,colors.gray)
+  term.setCursorPos(2,1); term.setTextColor(colors.white); term.setBackgroundColor(colors.gray)
+  write("CRYSTAL OS")
+  term.setCursorPos(2,2); term.setTextColor(accent()); term.setBackgroundColor(colors.black)
+  write(fit(title,w-9))
+  if subtitle and w>#subtitle+8 then
+   term.setCursorPos(w-#subtitle-5,2); term.setTextColor(colors.lightGray); write(subtitle)
+  end
+  U.button(w-5,1,4,"X","back",colors.red,1)
  end
- G.rect(1,4,1,math.max(0,h-3),accent())
- G.hline(2,4,math.max(0,w-2),colors.gray)
- G.text(2,1,"CRYSTAL",colors.white,accent(),7)
- G.text(2,2,fit(title,w-9),colors.white,colors.gray,w-9)
- if subtitle and w>#subtitle+8 then G.text(w-#subtitle-5,2,subtitle,colors.white,colors.gray,#subtitle) end
- U.button(w-5,1,4,"X","back",colors.red,1)
  term.setTextColor(colors.white); term.setBackgroundColor(colors.black)
  return w,h
 end
