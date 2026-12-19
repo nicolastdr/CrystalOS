@@ -163,21 +163,60 @@ local function fileBrowser()
   buttons[#buttons+1]=UI.button(2,by,7,"UP","up",colors.gray,1)
   buttons[#buttons+1]=UI.button(10,by,8,"HOME","home",colors.gray,1)
   buttons[#buttons+1]=UI.button(19,by,math.max(8,math.min(13,w-20)),"NEW DIR","mkdir",colors.teal,1)
-  buttons[#buttons+1]=UI.button(2,h-2,9,"NEW FILE","newfile",colors.green,1)
-  buttons[#buttons+1]=UI.button(12,h-2,8,"RENAME","rename",colors.orange,1)
-  buttons[#buttons+1]=UI.button(21,h-2,8,"DELETE","delete",colors.red,1)
-  buttons[#buttons+1]=UI.button(math.max(2,w-17),h-2,8,"COPY","copy",colors.purple,1)
-  buttons[#buttons+1]=UI.button(math.max(2,w-9),h-2,8,"PASTE","paste",clipboard and colors.green or colors.gray,1)
-  if pages>1 then
-   buttons[#buttons+1]=UI.button(math.max(2,w-18),4,8,"PREV","prev",colors.gray,1)
-   buttons[#buttons+1]=UI.button(math.max(2,w-9),4,8,"NEXT","next",colors.gray,1)
-  end
+  buttons[#buttons+1]=UI.button(2,h-2,12,"ACTIONS","actions",colors.purple,1)
+  buttons[#buttons+1]=UI.button(15,h-2,6,"PREV","prev",colors.gray,1)
+  buttons[#buttons+1]=UI.button(22,h-2,6,"NEXT","next",colors.gray,1)
   local a=UI.click(buttons)
   if a=="up" then
    if path~=USER then path=fs.getDir(path); if path=="" then path=USER end; page=1 end
   elseif a=="home" then path=USER; page=1; selected=nil
   elseif a=="prev" then page=math.max(1,page-1)
   elseif a=="next" then page=math.min(pages,page+1)
+  elseif a=="actions" then
+   local actionPage=1
+   while true do
+    local aw,ah=UI.frame("FILE ACTIONS","MANAGE SELECTED ITEM")
+    local actions={{"NEW FILE","newfile",colors.green},{"RENAME","rename",colors.orange},{"DELETE","delete",colors.red},{"COPY","copy",colors.purple},{"PASTE","paste",clipboard and colors.green or colors.gray},{"INFO","info",colors.cyan}}
+    local per=math.max(2,math.min(4,math.floor((ah-6)/2)*2))
+    local total=math.max(1,math.ceil(#actions/per)); actionPage=math.max(1,math.min(actionPage,total))
+    local bs={}
+    for i=(actionPage-1)*per+1,math.min(#actions,actionPage*per) do
+     local item=actions[i]; local n=i-(actionPage-1)*per-1; local col=n%2; local row=math.floor(n/2)
+     local bw=math.max(8,math.floor((aw-5)/2))
+     bs[#bs+1]=UI.button(2+col*(bw+1),5+row*2,bw,item[1],item[2],item[3],1)
+    end
+    bs[#bs+1]=UI.button(2,ah-2,8,"BACK","back",colors.gray,1)
+    bs[#bs+1]=UI.button(math.max(11,aw-18),ah-2,8,"PREV","prev",colors.gray,1)
+    bs[#bs+1]=UI.button(math.max(20,aw-9),ah-2,8,"NEXT","next",colors.gray,1)
+    local act=UI.click(bs)
+    if act=="back" then break
+    elseif act=="prev" then actionPage=math.max(1,actionPage-1)
+    elseif act=="next" then actionPage=math.min(total,actionPage+1)
+    elseif act=="newfile" then
+     local n=keyboard("File name","New file.txt")
+     if safeName(n) then local target=fs.combine(path,n); if not fs.exists(target) then local f=fs.open(target,"w"); if f then f.close() end; selected=n else message("ALREADY EXISTS",{"An item with that name already exists."}) end end
+    elseif act=="rename" then
+     if selected and fs.exists(fs.combine(path,selected)) then local n=keyboard("New name",selected); if safeName(n) and not fs.exists(fs.combine(path,n)) then fs.move(fs.combine(path,selected),fs.combine(path,n)); selected=n end
+     else message("SELECT AN ITEM",{"Choose an item first."}) end
+    elseif act=="delete" then
+     if selected and fs.exists(fs.combine(path,selected)) then
+      local _,hh=UI.frame("DELETE ITEM","CONFIRM"); UI.label(2,5,"Delete "..selected.."?",colors.red)
+      local c=UI.click({UI.button(2,hh-3,12,"DELETE","yes",colors.red,1),UI.button(16,hh-3,12,"CANCEL","no",colors.gray,1)})
+      if c=="yes" then fs.delete(fs.combine(path,selected)); selected=nil; page=1 end
+     else message("SELECT AN ITEM",{"Choose an item first."}) end
+    elseif act=="copy" then
+     if selected and fs.exists(fs.combine(path,selected)) then clipboard=fs.combine(path,selected); notify("File manager","Copied "..selected) else message("SELECT AN ITEM",{"Choose an item first."}) end
+    elseif act=="paste" then
+     if clipboard and fs.exists(clipboard) then
+      local name=fs.getName(clipboard); local target=fs.combine(path,name); local suffix=1
+      while fs.exists(target) do target=fs.combine(path,name.." - copy "..suffix); suffix=suffix+1 end
+      local ok,err=pcall(fs.copy,clipboard,target)
+      if ok then selected=fs.getName(target); notify("File manager","Item pasted.") else message("COPY ERROR",{tostring(err)}) end
+     end
+    elseif act=="info" then
+     if selected and fs.exists(fs.combine(path,selected)) then fileInfo(fs.combine(path,selected)) else message("SELECT AN ITEM",{"Choose an item first."}) end
+    end
+   end
   elseif a=="mkdir" then
    local n=keyboard("Folder name","New folder")
    if safeName(n) then local target=fs.combine(path,n); if not fs.exists(target) then fs.makeDir(target) else message("ALREADY EXISTS",{"An item with that name already exists."}) end end
@@ -377,8 +416,30 @@ local function taskManager()
  for i,line in ipairs(lines) do if i<h-5 then UI.label(2,4+i,line) end end
  UI.click({UI.button(2,h-2,12,"BACK","back",colors.gray,1)})
 end
+local function installedApps()
+ local out={}
+ for _,id in ipairs(fs.list(INSTALLED)) do
+  local base=fs.combine(INSTALLED,id)
+  if fs.isDir(base) and fs.exists(base.."/app.dat") and fs.exists(base.."/main.lua") then
+   local meta=Store.load(base.."/app.dat",{})
+   out[#out+1]={id=id,name=meta.name or id}
+  end
+ end
+ table.sort(out,function(a,b) return a.name:lower()<b.name:lower() end)
+ return out
+end
+local function runInstalled(id)
+ local runtimePath="/CrystalOS/client/runtime.lua"
+ if not fs.exists(runtimePath) then message("APP RUNTIME MISSING",{"Update Crystal OS to install the app runtime."}); return end
+ local Runtime=dofile(runtimePath)
+ local base=fs.combine(INSTALLED,id); local f=fs.open(base.."/main.lua","r")
+ if not f then message("APP ERROR",{"Application source not found."}); return end
+ local source=f.readAll(); f.close()
+ local ok,err=Runtime.run(source,id,UI,{serverId=state.serverId,name=state.name})
+ if not ok then message("APP ERROR",{tostring(err)}) end
+end
 local function workspace()
- local apps={{"FILES","files",colors.blue},{"CALCULATOR","calc",colors.teal},{"NOTES","notes",colors.green},{"CLOCK","clock",colors.purple},{"SYSTEM INFO","info",colors.cyan},{"NETWORK","network",colors.orange},{"NOTIFICATIONS","alerts",colors.yellow},{"TASK MANAGER","tasks",colors.gray},{"SETTINGS","settings",colors.blue},{"APP STORE","store",colors.purple}}
+ local apps={{"FILES","files",colors.blue},{"CALCULATOR","calc",colors.teal},{"NOTES","notes",colors.green},{"CLOCK","clock",colors.purple},{"SYSTEM INFO","info",colors.cyan},{"NETWORK","network",colors.orange},{"NOTIFICATIONS","alerts",colors.yellow},{"TASK MANAGER","tasks",colors.gray},{"SETTINGS","settings",colors.blue},{"APP STORE","store",colors.purple},{"MY APPS","myapps",colors.green}}
  local page=1
  while true do
   local w,h=UI.frame("CRYSTAL WORKSPACE","ALL TOOLS")
@@ -406,7 +467,28 @@ local function workspace()
   elseif a=="alerts" then notificationsApp()
   elseif a=="tasks" then taskManager()
   elseif a=="settings" then settings()
-  elseif a=="store" then appStore() end
+  elseif a=="store" then appStore()
+  elseif a=="myapps" then
+   local list=installedApps(); local ap=1
+   while true do
+    local mw,mh=UI.frame("MY APPLICATIONS","INSTALLED")
+    local per=math.max(1,math.min(5,math.floor((mh-8)/2)))
+    local total=math.max(1,math.ceil(#list/per)); ap=math.max(1,math.min(ap,total))
+    local mb={}; UI.label(2,4,"Installed apps: "..#list,colors.cyan)
+    if #list==0 then UI.label(2,7,"No extra apps installed yet.",colors.orange) end
+    for i=(ap-1)*per+1,math.min(#list,ap*per) do
+     local item=list[i]; local y=6+((i-1)%per)*2
+     UI.label(2,y,item.name)
+     mb[#mb+1]=UI.button(math.max(2,mw-12),y,10,"OPEN","run:"..item.id,colors.blue,1)
+    end
+    mb[#mb+1]=UI.button(2,mh-2,8,"PREV","prev",colors.gray,1)
+    mb[#mb+1]=UI.button(11,mh-2,8,"NEXT","next",colors.gray,1)
+    mb[#mb+1]=UI.button(math.max(2,mw-12),mh-2,10,"BACK","back",colors.gray,1)
+    local choice=UI.click(mb)
+    if choice=="back" then break elseif choice=="prev" then ap=math.max(1,ap-1) elseif choice=="next" then ap=math.min(total,ap+1)
+    elseif type(choice)=="string" and choice:sub(1,4)=="run:" then runInstalled(choice:sub(5)) end
+   end
+  end
  end
 end
 local function desktop()
