@@ -3,7 +3,7 @@ local R={}
 function R.run(source,id,UI,context)
  if type(source)~="string" or #source>48000 then return false,"Invalid application package." end
  context=context or {}
- local api={colors=colors,ui={
+ local Utilities=dofile("/CrystalOS/common/utilities.lua")\n local api={colors=colors,utils=Utilities.new(UI,id),ui={
   frame=function(...) return UI.frame(...) end,
   label=function(...) return UI.label(...) end,
   button=function(...) return UI.button(...) end,
@@ -13,7 +13,7 @@ function R.run(source,id,UI,context)
    if action=="back" then error("__CRYSTAL_UNIVERSAL_BACK__",0) end
    return action
   end,
-  ask=function(...) return UI.ask(...) end
+  ask=function(...) return Utilities.new(UI,id).keyboard(...) end
  }}
  api.device={id=os.getComputerID(),name=context.name or os.getComputerLabel() or ("Computer "..os.getComputerID()),code=context.code}
  api.net={}
