@@ -73,7 +73,12 @@ end
 function U.label(x,y,s,color)
  local w,h=term.getSize()
  if y<1 or y>h or x<1 or x>w then return end
- writeAt(x,y,fit(s,w-x+1),color or colors.white,colors.black)
+ local shown=fit(s,w-x+1)
+ if Pixel and Pixel.fill(x,y,#shown,1,colors.black) then
+  writeAt(x,y,shown,color or colors.white,colors.black)
+ else
+  writeAt(x,y,shown,color or colors.white,colors.black)
+ end
 end
 function U.hit(buttons,x,y)
  if type(buttons)~="table" or type(x)~="number" or type(y)~="number" then return nil end
