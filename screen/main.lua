@@ -176,7 +176,7 @@ local function fileBrowser()
    local actionPage=1
    while true do
     local aw,ah=UI.frame("FILE ACTIONS","MANAGE SELECTED ITEM")
-    local actions={{"NEW FILE","newfile",colors.green},{"RENAME","rename",colors.orange},{"DELETE","delete",colors.red},{"COPY","copy",colors.purple},{"PASTE","paste",clipboard and colors.green or colors.gray},{"INFO","info",colors.cyan}}
+    local actions={{"OPEN","open",colors.blue},{"NEW FILE","newfile",colors.green},{"RENAME","rename",colors.orange},{"DELETE","delete",colors.red},{"COPY","copy",colors.purple},{"PASTE","paste",clipboard and colors.green or colors.gray},{"INFO","info",colors.cyan}}
     local per=math.max(2,math.min(4,math.floor((ah-6)/2)*2))
     local total=math.max(1,math.ceil(#actions/per)); actionPage=math.max(1,math.min(actionPage,total))
     local bs={}
@@ -192,6 +192,11 @@ local function fileBrowser()
     if act=="back" then break
     elseif act=="prev" then actionPage=math.max(1,actionPage-1)
     elseif act=="next" then actionPage=math.min(total,actionPage+1)
+    elseif act=="open" then
+     if selected and fs.exists(fs.combine(path,selected)) then
+      local target=fs.combine(path,selected)
+      if fs.isDir(target) then path=target; page=1; selected=nil; break else fileInfo(target) end
+     else message("SELECT AN ITEM",{"Choose an item first."}) end
     elseif act=="newfile" then
      local n=keyboard("File name","New file.txt")
      if safeName(n) then local target=fs.combine(path,n); if not fs.exists(target) then local f=fs.open(target,"w"); if f then f.close() end; selected=n else message("ALREADY EXISTS",{"An item with that name already exists."}) end end
@@ -245,9 +250,7 @@ local function fileBrowser()
     if ok then selected=fs.getName(target); notify("File manager","Item pasted.") else message("COPY ERROR",{tostring(err)}) end
    end
   elseif type(a)=="string" and a:sub(1,5)=="item:" then
-   local name=a:sub(6); local full=fs.combine(path,name)
-   if fs.isDir(full) then path=full; page=1; selected=nil
-   else selected=name; fileInfo(full) end
+   selected=a:sub(6)
   end
  end
 end
