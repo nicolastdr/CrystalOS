@@ -1,6 +1,5 @@
 local UI=dofile("/CrystalOS/common/ui.lua")
 local Graphics=dofile("/CrystalOS/common/graphics.lua")
-local Pixel=dofile("/CrystalOS/screen/pixel.lua")
 local Store=dofile("/CrystalOS/common/storage.lua")
 local Net=dofile("/CrystalOS/common/network.lua")
 local profile=Store.load("/CrystalOS/profile.dat",{role="screen",version="0.9.19"})
@@ -45,20 +44,13 @@ local function attachMonitor()
  if not name then return false end
  monitorName=name; monitorTerm=mon
  term.redirect(mon)
- local enabled,pw,ph=Pixel.enable(mon)
- if enabled then
-  term.setBackgroundColor(colors.black); term.clear()
-  Pixel.fill(1,1,w,h,colors.black)
-  notify("Graphics display connected",name.." ("..pw.." x "..ph.." px)")
- else
-  pcall(mon.setTextScale,0.5)
-  term.setBackgroundColor(colors.black); term.clear()
-  notify("Text display connected",name.." | CC: Graphics unavailable: "..tostring(pw))
- end
+ pcall(mon.setTextScale,0.5)
+ term.setBackgroundColor(colors.black); term.clear()
+ notify("Text display connected",name.." | Standard CC:Tweaked monitor mode")
  return true
 end
 local function detachMonitor()
- if monitorTerm then Pixel.disable(monitorTerm) end; term.redirect(localTerm); monitorName=nil; monitorTerm=nil; showWaiting()
+ term.redirect(localTerm); monitorName=nil; monitorTerm=nil; showWaiting()
 end
 local function keyboard(prompt,default)
  local value=tostring(default or ""); local shift=false
