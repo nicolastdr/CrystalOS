@@ -566,7 +566,7 @@ local function desktop()
     for _,v in ipairs(modeButtons) do buttons[#buttons+1]=v end
     local capacity=math.min(100,math.floor((w*h)/(120*32)*100))
     if visual.chartMode=="graph" then
-     local gh=math.max(3,math.min(8,h-22))
+     local gh=math.max(4,math.min(7,h-20))
      Graphics.lineChart(px+2,19,pw-4,gh,os.clock()*1.6)
      Graphics.text(px+2,19+gh,"LIVE VISUAL PULSE",colors.lightGray,colors.gray,pw-4)
      Graphics.text(px+2,20+gh,"DISPLAY CAPACITY INDEX: "..capacity.."%",colors.lime,colors.gray,pw-4)
