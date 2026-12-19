@@ -1,11 +1,14 @@
 -- Crystal OS cell graphics engine for CC:Tweaked monitors.
 -- CC:Tweaked exposes character cells, not physical pixels. Each cell is drawn as a colored pixel.
 local G={}
+local pixelOK,Pixel=pcall(dofile,"/CrystalOS/screen/pixel.lua")
+if not pixelOK then Pixel=nil end
 local function clamp(v,a,b) return math.max(a,math.min(v,b)) end
 local function hex(color) return colors.toBlit(color or colors.black) end
 function G.pixel(x,y,color)
  local w,h=term.getSize()
  if x<1 or y<1 or x>w or y>h then return end
+ if Pixel and Pixel.fill(x,y,1,1,color) then return end
  term.setCursorPos(x,y); term.blit(" ",hex(colors.white),hex(color))
 end
 function G.rect(x,y,w,h,color)
@@ -14,6 +17,7 @@ function G.rect(x,y,w,h,color)
  local x2=clamp(x+w-1,1,tw); local y2=clamp(y+h-1,1,th)
  x=clamp(x,1,tw); y=clamp(y,1,th)
  if x2<x or y2<y then return end
+ if Pixel and Pixel.fill(x,y,x2-x+1,y2-y+1,color) then return end
  local line=string.rep(" ",x2-x+1)
  for row=y,y2 do
   term.setCursorPos(x,row)
@@ -40,6 +44,7 @@ function G.text(x,y,value,fg,bg,maxWidth)
  if y<1 or y>h or x<1 or x>w then return end
  local limit=math.min(maxWidth or (w-x+1),w-x+1)
  value=value:sub(1,math.max(0,limit))
+ if Pixel and Pixel.text(x,y,value,fg or colors.white,bg or colors.black) then return end
  if bg then term.setBackgroundColor(bg) end
  term.setTextColor(fg or colors.white); term.setCursorPos(x,y); write(value)
 end
