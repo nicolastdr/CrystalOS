@@ -4,7 +4,7 @@ local GPU=dofile("/CrystalOS/screen/gpu.lua")
 local Scene3D=dofile("/CrystalOS/screen/scene3d.lua")
 local Store=dofile("/CrystalOS/common/storage.lua")
 local Net=dofile("/CrystalOS/common/network.lua")
-local profile=Store.load("/CrystalOS/profile.dat",{role="screen",version="0.9.17"})
+local profile=Store.load("/CrystalOS/profile.dat",{role="screen",version="0.9.18"})
 local visual=Store.load("/CrystalOS/visual.dat",{enabled=true,animation="intense",theme="hybrid",density="comfortable",windowMode="hybrid"})
 UI.setVisualConfig(visual)
 local function saveVisual() Store.save("/CrystalOS/visual.dat",visual); UI.setVisualConfig(visual) end
