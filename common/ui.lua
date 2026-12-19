@@ -9,7 +9,7 @@ function U.setVisualConfig(config)
   visual.windowMode=config.windowMode or "hybrid"
  end
 end
-function U.getVisualConfig()
+function U.getGraphics() return G end\nfunction U.getVisualConfig()
  local copy={}
  for k,v in pairs(visual) do copy[k]=v end
  return copy
@@ -33,24 +33,23 @@ local function fill(x,y,w,h,bg)
  term.setBackgroundColor(bg)
  for row=y,y+h-1 do term.setCursorPos(x,row); write(string.rep(" ",w)) end
 end
-function U.animate()
- if not visual.enabled or visual.animation=="off" then return end
- local w,h=term.getSize()
- local frames=visual.animation=="intense" and 5 or visual.animation=="normal" and 3 or 1
- local colorset={colors.gray,colors.blue,colors.cyan,colors.lightBlue,accent()}
- for i=1,math.min(frames,h) do
-  fill(1,i,w,1,colorset[i]); sleep(visual.animation=="intense" and 0.018 or 0.025)
- end
-end
-function U.frame(title,subtitle)
+function U.animate() end\nfunction U.frame(title,subtitle)
  local w,h=term.getSize()
  term.setBackgroundColor(colors.black); term.clear()
- if visual.enabled then U.animate() end
- fill(1,1,w,3,colors.gray)
- term.setCursorPos(2,1); term.setTextColor(accent()); write("CRYSTAL")
- term.setCursorPos(2,2); term.setTextColor(colors.white); write(fit(title,w-8))
- if subtitle and w>#subtitle+8 then term.setCursorPos(w-#subtitle-5,2); write(subtitle) end
- -- Universal back control: present on every shared UI screen, including custom apps.
+ G.rect(1,1,w,h,colors.black)
+ local palette={colors.gray,accent(),colors.blue,colors.cyan}
+ G.rect(1,1,w,3,colors.gray)
+ for y=1,3 do
+  for x=1,w do
+   local index=math.min(#palette,math.floor((x-1)*#palette/math.max(1,w))+1)
+   G.pixel(x,y,palette[index])
+  end
+ end
+ G.rect(1,4,1,math.max(0,h-3),accent())
+ G.hline(2,4,math.max(0,w-2),colors.gray)
+ G.text(2,1,"CRYSTAL",colors.white,accent(),7)
+ G.text(2,2,fit(title,w-9),colors.white,colors.gray,w-9)
+ if subtitle and w>#subtitle+8 then G.text(w-#subtitle-5,2,subtitle,colors.white,colors.gray,#subtitle) end
  U.button(w-5,1,4,"X","back",colors.red,1)
  term.setTextColor(colors.white); term.setBackgroundColor(colors.black)
  return w,h
