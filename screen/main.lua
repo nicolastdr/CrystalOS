@@ -541,12 +541,13 @@ local function desktop()
    local buttons={}
    if large then
     buttons={
-     UI.button(2,11,15,"WORKSPACE","workspace",colors.blue,2),
-     UI.button(19,11,14,"APP STORE","store",colors.purple,2),
-     UI.button(2,16,15,"NETWORK","network",colors.teal,2),
-     UI.button(19,16,14,"POWER OFF","power",colors.red,2)
+     UI.button(2,11,buttonW,"WORKSPACE","workspace",colors.blue,2),
+     UI.button(buttonW+4,11,buttonW-1,"APP STORE","store",colors.purple,2),
+     UI.button(2,16,buttonW,"NETWORK","network",colors.teal,2),
+     UI.button(buttonW+4,16,buttonW-1,"POWER OFF","power",colors.red,2)
     }
-    local px=37; local pw=w-px-1
+    local buttonW=15+(tier-2)*2
+    local px=buttonW*2+8; local pw=w-px-1
     Graphics.panel(px,4,pw,h-4,colors.gray,colors.lightBlue)
     Graphics.text(px+2,5,"SYSTEM OVERVIEW",colors.cyan,colors.gray,pw-4)
     Graphics.hline(px+2,6,pw-4,colors.blue)
