@@ -1,4 +1,25 @@
 local U={}
+local visual={enabled=false,animation="off",theme="classic",density="comfortable",windowMode="hybrid"}
+function U.setVisualConfig(config)
+ if type(config)=="table" then
+  visual.enabled=config.enabled==true
+  visual.animation=config.animation or "off"
+  visual.theme=config.theme or "classic"
+  visual.density=config.density or "comfortable"
+  visual.windowMode=config.windowMode or "hybrid"
+ end
+end
+function U.getVisualConfig()
+ local copy={}
+ for k,v in pairs(visual) do copy[k]=v end
+ return copy
+end
+local function accent()
+ if visual.theme=="industrial" then return colors.orange end
+ if visual.theme=="violet" then return colors.purple end
+ if visual.theme=="emerald" then return colors.lime end
+ return colors.cyan
+end
 local function clamp(v,a,b) return math.max(a,math.min(v,b)) end
 local function fit(s,n)
  s=tostring(s or "")
@@ -13,17 +34,20 @@ local function fill(x,y,w,h,bg)
  for row=y,y+h-1 do term.setCursorPos(x,row); write(string.rep(" ",w)) end
 end
 function U.animate()
+ if not visual.enabled or visual.animation=="off" then return end
  local w,h=term.getSize()
- local colorset={colors.gray,colors.lightBlue,colors.cyan}
- for i=1,math.min(3,h) do
-  fill(1,i,w,1,colorset[i]); sleep(0.025)
+ local frames=visual.animation=="intense" and 5 or visual.animation=="normal" and 3 or 1
+ local colorset={colors.gray,colors.blue,colors.cyan,colors.lightBlue,accent()}
+ for i=1,math.min(frames,h) do
+  fill(1,i,w,1,colorset[i]); sleep(visual.animation=="intense" and 0.018 or 0.025)
  end
 end
 function U.frame(title,subtitle)
  local w,h=term.getSize()
  term.setBackgroundColor(colors.black); term.clear()
+ if visual.enabled then U.animate() end
  fill(1,1,w,3,colors.gray)
- term.setCursorPos(2,1); term.setTextColor(colors.cyan); write("CRYSTAL")
+ term.setCursorPos(2,1); term.setTextColor(accent()); write("CRYSTAL")
  term.setCursorPos(2,2); term.setTextColor(colors.white); write(fit(title,w-8))
  if subtitle and w>#subtitle+8 then term.setCursorPos(w-#subtitle-5,2); write(subtitle) end
  -- Universal back control: present on every shared UI screen, including custom apps.
@@ -35,7 +59,7 @@ function U.button(x,y,w,label,action,color,height)
  local tw,th=term.getSize()
  x=clamp(math.floor(x),1,tw); y=clamp(math.floor(y),1,th)
  w=clamp(math.floor(w),1,tw-x+1)
- local h=math.min(height or 2,th-y+1); local bg=color or colors.blue
+ local h=math.min(height or 2,th-y+1); local bg=color or accent()
  fill(x,y,w,h,bg)
  local text=fit(label,math.max(1,w-2))
  local tx=x+math.max(0,math.floor((w-#text)/2))
