@@ -1,9 +1,10 @@
--- Crystal OS installer and updater 0.9.24
-local VERSION="0.9.24"
+-- Crystal OS installer and updater 0.9.25
+local VERSION="0.9.25"
 local BASE="https://raw.githubusercontent.com/nicolastdr/CrystalOS/main/"
 local ROOT="/CrystalOS"
 local args={...}
 local updateOnly=args[1]=="--update"
+local forceUpdate=args[2]=="--force"
 
 local function fetch(path)
  local h,err=http.get(BASE..path.."?"..VERSION,nil,true)
@@ -74,7 +75,7 @@ end
 
 if updateOnly then
  role=profile.role
- if tostring(profile.version or "")==VERSION then
+ if tostring(profile.version or "")==VERSION and not forceUpdate then
   print("Crystal OS is already up to date.")
   return
  end
@@ -93,7 +94,7 @@ local ok,err=pcall(function()
  write(updateOnly and "UPDATING CRYSTAL OS" or "CHECKING EXISTING INSTALLATION")
 
  local oldVersion=profile and tostring(profile.version or "unknown") or "none"
- if updateOnly and oldVersion==VERSION then return end
+ if updateOnly and oldVersion==VERSION and not forceUpdate then return end
  term.setCursorPos(2,4); term.setTextColor(colors.white)
  write("Previous version: "..oldVersion)
 
@@ -163,12 +164,12 @@ os.pullEvent=protectedPullEvent
 -- Try to download and run the updater. If internet is unavailable,
 -- continue with the installed version without blocking startup.
 if http then
- local ok,response=pcall(http.get,UPDATE_URL,nil,true)
+ local ok,response=pcall(http.get,UPDATE_URL.."?"..tostring(os.epoch("utc")),nil,true)
  if ok and response then
   local source=response.readAll()
   response.close()
   local chunk,loadError=load(source,"@CrystalOS updater","t",_ENV)
-  if chunk then pcall(chunk,"--update") end
+  if chunk then pcall(chunk,"--update","--force") end
  end
 end
 
