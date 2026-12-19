@@ -542,7 +542,7 @@ local function desktop()
     UI.button(2,15,math.min(19,leftW),"NETWORK","network",colors.teal,2),
     UI.button(23,15,math.min(19,leftW-21),"POWER OFF","power",colors.red,2)
    }
-   local px=math.max(46,leftW+4); local pw=w-px-1; local ph=h-7
+   local px=math.max(46,leftW+4); local pw=w-px-1; local ph=h-4
    Graphics.panel(px,4,pw,ph,colors.gray,colors.lightBlue)
    Graphics.text(px+2,5,"SYSTEM OVERVIEW",colors.cyan,colors.gray,pw-4)
    Graphics.hline(px+2,6,pw-4,colors.blue)
