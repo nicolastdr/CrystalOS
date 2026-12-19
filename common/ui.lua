@@ -76,7 +76,12 @@ function U.hit(buttons,x,y)
 end
 local accessGuard=nil
 function U.setAccessGuard(fn) accessGuard=fn end
+function U.flush()
+ local current=term.current()
+ if current and type(current.flush)=="function" then pcall(current.flush) end
+end
 function U.click(buttons)
+ U.flush()
  while true do
   if accessGuard and not accessGuard() then
    U.frame("ACCESS LOCKED","SERVER")
@@ -92,6 +97,7 @@ function U.click(buttons)
    if x and y and y==1 and x>=rw-5 then return "back" end
    if x and y and U.hit({retry},x,y)=="reconnect" then return "reconnect" end
   else
+   U.flush()
    local e,a,b,c=os.pullEvent()
    if e=="peripheral" or e=="peripheral_detach" or e=="monitor_resize" then return "display_event" end
    local x,y
