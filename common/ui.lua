@@ -39,28 +39,16 @@ function U.animate() end
 function U.frame(title,subtitle)
  local w,h=term.getSize()
  term.setBackgroundColor(colors.black); term.clear()
- if visual.enabled then
-  -- Screen Mode: clean two-row header, no gradient strips or shadow lines.
-  G.rect(1,1,w,2,colors.gray)
-  G.rect(1,1,1,2,accent())
-  G.text(2,1,"CRYSTAL",colors.white,colors.gray,7)
-  G.text(2,2,fit(title,w-9),colors.white,colors.gray,w-9)
-  if subtitle and w>#subtitle+8 then
-   G.text(w-#subtitle-5,2,subtitle,colors.white,colors.gray,#subtitle)
-  end
-  U.button(w-5,1,4,"X","back",colors.red,1)
- else
-  -- Standard compact header for Client/Server/Mobile.
-  fill(1,1,w,1,colors.gray)
-  term.setCursorPos(2,1); term.setTextColor(colors.white); term.setBackgroundColor(colors.gray)
-  write("CRYSTAL OS")
-  term.setCursorPos(2,2); term.setTextColor(accent()); term.setBackgroundColor(colors.black)
-  write(fit(title,w-9))
-  if subtitle and w>#subtitle+8 then
-   term.setCursorPos(w-#subtitle-5,2); term.setTextColor(colors.lightGray); write(subtitle)
-  end
-  U.button(w-5,1,4,"X","back",colors.red,1)
+ -- Flat header: deliberately no gradients, highlight strips or shadow rows.
+ fill(1,1,w,2,colors.gray)
+ fill(1,1,1,2,accent())
+ term.setCursorPos(2,1); term.setTextColor(colors.white); term.setBackgroundColor(colors.gray)
+ write("CRYSTAL")
+ term.setCursorPos(2,2); term.setTextColor(colors.white); write(fit(title,w-9))
+ if subtitle and w>#subtitle+8 then
+  term.setCursorPos(w-#subtitle-5,2); term.setTextColor(colors.lightGray); write(subtitle)
  end
+ U.button(w-5,1,4,"X","back",colors.red,1)
  term.setTextColor(colors.white); term.setBackgroundColor(colors.black)
  return w,h
 end
