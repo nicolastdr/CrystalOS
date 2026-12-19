@@ -1,4 +1,5 @@
 local UI=dofile("/CrystalOS/common/ui.lua")
+pcall(function() dofile("/CrystalOS/common/audio.lua").system("boot") end)
 local Store=dofile("/CrystalOS/common/storage.lua")
 local Net=dofile("/CrystalOS/common/network.lua")
 local db=Store.load("/CrystalOS/server.dat",{devices={},billing={mode="time",timeRate=1,usageRate=1,planCredits=100,planPeriod="daily"}})
