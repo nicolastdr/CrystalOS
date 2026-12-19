@@ -100,9 +100,27 @@ function U.hit(buttons,x,y)
 end
 local accessGuard=nil
 function U.setAccessGuard(fn) accessGuard=fn end
+local pointerX,pointerY
+local function movePointer(x,y)
+ if type(x)=="number" and type(y)=="number" then
+  pointerX,pointerY=x,y
+  pcall(term.setCursorPos,x,y)
+  pcall(term.setCursorBlink,true)
+ end
+end
+local function pressFeedback(button)
+ if not button then return end
+ local bg=button.baseColor or accent()
+ fill(button.x,button.y,button.w,button.h,colors.white)
+ local label=fit(button.label or "",math.max(1,button.w-2))
+ local tx=button.x+math.max(0,math.floor((button.w-#label)/2))
+ local ty=button.y+math.floor((button.h-1)/2)
+ term.setCursorPos(tx,ty); term.setTextColor(colors.black); term.setBackgroundColor(colors.white); write(label)
+ sleep(0.045)
+end
 function U.click(buttons,onTick)
  local animate=visual.enabled and visual.animation~="off"
- local animationTimer=(onTick or animate) and os.startTimer(0.25) or nil
+ local animationTimer=(onTick or animate) and os.startTimer(0.18) or nil
  while true do
   if accessGuard and not accessGuard() then
    U.frame("ACCESS LOCKED","SERVER")
@@ -114,26 +132,35 @@ function U.click(buttons,onTick)
    local retry=U.button(2,math.max(1,rh-3),math.min(18,rw-2),"RECONNECT","reconnect",colors.blue,2)
    local e,a,b,c=os.pullEventRaw()
    if e=="timer" and a==animationTimer then
-    if onTick then pcall(onTick) else U.animateButtons(buttons) end
-    animationTimer=os.startTimer(0.25)
+    if onTick then pcall(onTick) elseif animate then U.animateButtons(buttons) end
+    if pointerX and pointerY then movePointer(pointerX,pointerY) end
+    animationTimer=os.startTimer(0.18)
    end
    local x,y
-   if e=="mouse_click" or e=="monitor_touch" then x,y=b,c end
+   if e=="mouse_click" or e=="monitor_touch" or e=="mouse_drag" then x,y=b,c end
+   if x and y then movePointer(x,y) end
    if x and y and y==1 and x>=rw-5 then return "back" end
-   if x and y and U.hit({retry},x,y)=="reconnect" then return "reconnect" end
+   if x and y and U.hit({retry},x,y)=="reconnect" then pressFeedback(retry); return "reconnect" end
   else
    local e,a,b,c=os.pullEvent()
    if e=="timer" and a==animationTimer then
     if onTick then pcall(onTick) elseif animate then U.animateButtons(buttons) end
-    animationTimer=os.startTimer(0.25)
+    if pointerX and pointerY then movePointer(pointerX,pointerY) end
+    animationTimer=os.startTimer(0.18)
    end
    if e=="peripheral" or e=="peripheral_detach" or e=="monitor_resize" then return "display_event" end
    local x,y
-   if e=="mouse_click" then x,y=b,c elseif e=="monitor_touch" then x,y=b,c end
+   if e=="mouse_click" or e=="monitor_touch" or e=="mouse_drag" then x,y=b,c end
    if x and y then
+    movePointer(x,y)
     local tw=term.getSize()
     if y==1 and x>=tw-5 then return "back" end
-    local action=U.hit(buttons,x,y); if action~=nil then return action end
+    local hit
+    for _,button in ipairs(buttons or {}) do
+     if x>=button.x and x<button.x+button.w and y>=button.y and y<button.y+button.h then hit=button; break end
+    end
+    local action=hit and hit.action
+    if action~=nil and e~="mouse_drag" then pressFeedback(hit); return action end
    end
   end
  end
