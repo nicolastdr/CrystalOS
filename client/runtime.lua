@@ -7,7 +7,12 @@ function R.run(source,id,UI,context)
   frame=function(...) return UI.frame(...) end,
   label=function(...) return UI.label(...) end,
   button=function(...) return UI.button(...) end,
-  click=function(...) return UI.click(...) end,
+  -- The universal X is a hard navigation action for custom applications too.
+  click=function(...)
+   local action=UI.click(...)
+   if action=="back" then error("__CRYSTAL_UNIVERSAL_BACK__",0) end
+   return action
+  end,
   ask=function(...) return UI.ask(...) end
  }}
  api.device={id=os.getComputerID(),name=context.name or os.getComputerLabel() or ("Computer "..os.getComputerID()),code=context.code}
@@ -35,6 +40,7 @@ function R.run(source,id,UI,context)
  if not ok then return false,entry end
  if type(entry)~="function" then return false,"App must return a function(crystal)." end
  local ran,result=pcall(entry,api)
+ if not ran and tostring(result):find("__CRYSTAL_UNIVERSAL_BACK__",1,true) then return true,"back" end
  if not ran then return false,result end
  return true
 end
