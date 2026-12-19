@@ -90,7 +90,7 @@ function P.fill(x,y,w,h,color)
  local px,py=(math.floor(x)-1)*6,(math.floor(y)-1)*9
  local ww,hh=math.max(0,math.floor(w)*6),math.max(0,math.floor(h)*9)
  if ww==0 or hh==0 then return true end
- t.drawPixels(px,py,idx(color),ww,hh)
+ t.drawPixels(px,py,color or colors.black,ww,hh)
  return true
 end
 function P.text(x,y,value,fg,bg)
