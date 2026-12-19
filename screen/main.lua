@@ -560,8 +560,8 @@ local function desktop()
     Graphics.hline(px+2,14,pw-4,colors.blue)
     Graphics.text(px+2,15,"DISPLAY ANALYTICS",colors.cyan,colors.gray,pw-4)
     local modeButtons={
-     UI.button(px+2,17,10,"DISK","chart_disk",visual.chartMode=="disk" and colors.green or colors.blue,2),
-     UI.button(px+14,17,10,"GRAPH","chart_graph",visual.chartMode=="graph" and colors.green or colors.blue,2)
+     UI.button(px+pw-23,15,10,"DISK","chart_disk",visual.chartMode=="disk" and colors.green or colors.blue,2),
+     UI.button(px+pw-11,15,10,"GRAPH","chart_graph",visual.chartMode=="graph" and colors.green or colors.blue,2)
     }
     for _,v in ipairs(modeButtons) do buttons[#buttons+1]=v end
     local capacity=math.min(100,math.floor((w*h)/(120*32)*100))
@@ -572,7 +572,7 @@ local function desktop()
      Graphics.text(px+2,20+gh,"DISPLAY CAPACITY INDEX: "..capacity.."%",colors.lime,colors.gray,pw-4)
     else
      local radius=math.max(2,math.min(5,math.floor((h-22)/2),math.floor((pw-19)/4)))
-     local cy=math.min(h-6,23+radius)
+     local cy=math.min(h-1-radius,25+radius)
      Graphics.pieChart(px+8,cy,radius,capacity,os.clock()*0.22)
      Graphics.text(px+17,cy-2,"DISPLAY CAPACITY",colors.cyan,colors.gray,pw-19)
      Graphics.text(px+17,cy,""..capacity.."%",colors.lime,colors.gray,pw-19)
