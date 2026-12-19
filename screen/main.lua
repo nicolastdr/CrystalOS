@@ -70,7 +70,8 @@ local function keyboard(prompt,default)
   buttons[#buttons+1]=UI.button(math.max(2,math.floor(w*.47)),by,math.max(6,math.floor(w*.2)),"DELETE","backspace",colors.orange,1)
   buttons[#buttons+1]=UI.button(math.max(2,w-10),h-2,9,"ENTER","enter",colors.green,1)
   local a=UI.click(buttons)
-  if a=="enter" then return value
+  if a=="back" then return nil
+  elseif a=="enter" then return value
   elseif a=="shift" then shift=not shift
   elseif a=="space" then value=value.." "
   elseif a=="backspace" then value=value:sub(1,-2)
@@ -169,6 +170,7 @@ local function fileBrowser()
   local a=UI.click(buttons)
   if a=="up" then
    if path~=USER then path=fs.getDir(path); if path=="" then path=USER end; page=1 end
+  elseif a=="back" then return
   elseif a=="home" then path=USER; page=1; selected=nil
   elseif a=="prev" then page=math.max(1,page-1)
   elseif a=="next" then page=math.min(pages,page+1)
