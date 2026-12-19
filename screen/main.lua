@@ -550,10 +550,10 @@ local function desktop()
    return UI.button(x+2,y+3,math.max(1,cardW-4),buttonText,action,color,1)
   end
   local buttons={}
-  buttons[#buttons+1]=card(x1,topY,"WORKSPACE","Files, notes, tools","Open system applications","workspace","OPEN",colors.blue)
-  buttons[#buttons+1]=card(x2,topY,"APP STORE","Applications","Browse server catalog","store","BROWSE",colors.purple)
-  buttons[#buttons+1]=card(x1,bottomY,"CONNECTION",online and "CONNECTED" or "LOCKED","Credits: "..string.format("%.1f",state.credits),"network","DETAILS",online and colors.lime or colors.red)
-  buttons[#buttons+1]=card(x2,bottomY,"DEVICE","Screen Mode",w.." x "..h.." | "..tostring(monitorName),"power","POWER OFF",colors.orange)
+  buttons[#buttons+1]=card(x1,topY,"WORKSPACE","Files/tools","Open system applications","workspace","OPEN",colors.blue)
+  buttons[#buttons+1]=card(x2,topY,"APP STORE","Applications","Server apps","store","BROWSE",colors.purple)
+  buttons[#buttons+1]=card(x1,bottomY,"CONNECTION",online and "CONNECTED" or "LOCKED","Credits "..string.format("%.1f",state.credits),"network","DETAILS",online and colors.lime or colors.red)
+  buttons[#buttons+1]=card(x2,bottomY,"DEVICE","Screen Mode",w.."x"..h,"power","POWER OFF",colors.orange)
   if not online then UI.label(2,h-1,"Waiting for server authorization or credits.",colors.orange) end
   local a=UI.click(buttons)
   if a=="display_event" then if not monitorName or not peripheral.isPresent(monitorName) then detachMonitor() end; if monitorTerm then attachMonitor() end
