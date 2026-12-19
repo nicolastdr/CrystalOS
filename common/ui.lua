@@ -1,8 +1,5 @@
 local U={}
 local G=dofile("/CrystalOS/common/graphics.lua")
-local function writeAt(x,y,s,fg,bg)
- term.setCursorPos(x,y); term.setTextColor(fg or colors.white); term.setBackgroundColor(bg or colors.black); write(s)
-end
 local visual={enabled=false,animation="off",theme="classic",density="comfortable",windowMode="hybrid"}
 function U.setVisualConfig(config)
  if type(config)=="table" then
@@ -45,10 +42,11 @@ function U.frame(title,subtitle)
  -- Flat header: deliberately no gradients, highlight strips or shadow rows.
  fill(1,1,w,2,colors.gray)
  fill(1,1,1,2,accent())
- writeAt(2,1,"CRYSTAL",colors.white,colors.gray)
- writeAt(2,2,fit(title,w-9),colors.white,colors.gray)
+ term.setCursorPos(2,1); term.setTextColor(colors.white); term.setBackgroundColor(colors.gray)
+ write("CRYSTAL")
+ term.setCursorPos(2,2); term.setTextColor(colors.white); write(fit(title,w-9))
  if subtitle and w>#subtitle+8 then
-  writeAt(w-#subtitle-5,2,subtitle,colors.lightGray,colors.gray)
+  term.setCursorPos(w-#subtitle-5,2); term.setTextColor(colors.lightGray); write(subtitle)
  end
  U.button(w-5,1,4,"X","back",colors.red,1)
  term.setTextColor(colors.white); term.setBackgroundColor(colors.black)
@@ -63,14 +61,14 @@ function U.button(x,y,w,label,action,color,height)
  local text=fit(label,math.max(1,w-2))
  local tx=x+math.max(0,math.floor((w-#text)/2))
  local ty=y+math.floor((h-1)/2)
- writeAt(tx,ty,text,colors.white,bg)
+ term.setCursorPos(tx,ty); term.setTextColor(colors.white); term.setBackgroundColor(bg); write(text)
  return {x=x,y=y,w=w,h=h,action=action}
 end
 function U.label(x,y,s,color)
  local w,h=term.getSize()
  if y<1 or y>h or x<1 or x>w then return end
- local shown=fit(s,w-x+1)
- writeAt(x,y,shown,color or colors.white,colors.black)
+ term.setCursorPos(x,y); term.setTextColor(color or colors.white); term.setBackgroundColor(colors.black)
+ write(fit(s,w-x+1))
 end
 function U.hit(buttons,x,y)
  if type(buttons)~="table" or type(x)~="number" or type(y)~="number" then return nil end
@@ -78,12 +76,7 @@ function U.hit(buttons,x,y)
 end
 local accessGuard=nil
 function U.setAccessGuard(fn) accessGuard=fn end
-function U.flush()
- local current=term.current()
- if current and type(current.flush)=="function" then pcall(current.flush) end
-end
 function U.click(buttons)
- U.flush()
  while true do
   if accessGuard and not accessGuard() then
    U.frame("ACCESS LOCKED","SERVER")
@@ -93,24 +86,16 @@ function U.click(buttons)
    U.label(2,9,"Waiting for server authorization...",colors.lightGray)
    local rw,rh=term.getSize()
    local retry=U.button(2,math.max(1,rh-3),math.min(18,rw-2),"RECONNECT","reconnect",colors.blue,2)
-   U.flush()
    local e,a,b,c=os.pullEventRaw()
    local x,y
-   if e=="mouse_click" then x,y=b,c
-   elseif e=="crystal_monitor_touch" then
-    x,y=b,c
-   end
+   if e=="mouse_click" or e=="monitor_touch" then x,y=b,c end
    if x and y and y==1 and x>=rw-5 then return "back" end
    if x and y and U.hit({retry},x,y)=="reconnect" then return "reconnect" end
   else
-   U.flush()
-   local e,a,b,c=os.pullEventRaw()
+   local e,a,b,c=os.pullEvent()
    if e=="peripheral" or e=="peripheral_detach" or e=="monitor_resize" then return "display_event" end
    local x,y
-   if e=="mouse_click" then x,y=b,c
-   elseif e=="crystal_monitor_touch" then
-    x,y=b,c
-   end
+   if e=="mouse_click" then x,y=b,c elseif e=="monitor_touch" then x,y=b,c end
    if x and y then
     local tw=term.getSize()
     if y==1 and x>=tw-5 then return "back" end
