@@ -101,8 +101,10 @@ end
 local function netLoop()
  local timer=os.startTimer(0.5)
  while true do
-  local e,a,b=os.pullEventRaw()
-  if e=="rednet_message" then
+  local e,a,b,c=os.pullEventRaw()
+  if e=="monitor_touch" then
+   os.queueEvent("crystal_monitor_touch",a,b,c)
+  elseif e=="rednet_message" then
    local id,msg=a,b
    if type(msg)=="table" and msg.channel==Net.channel then
     if msg.kind=="status" and type(msg.data)=="table" and (not state.serverId or state.serverId==id) then
