@@ -71,13 +71,28 @@ function U.button(x,y,w,label,action,color,height)
  local tx=x+math.max(0,math.floor((w-#text)/2))
  local ty=y+math.floor((h-1)/2)
  term.setCursorPos(tx,ty); term.setTextColor(colors.white); term.setBackgroundColor(bg); write(text)
- return {x=x,y=y,w=w,h=h,action=action}
+ return {x=x,y=y,w=w,h=h,action=action,label=tostring(label or ""),baseColor=bg}
 end
 function U.label(x,y,s,color)
  local w,h=term.getSize()
  if y<1 or y>h or x<1 or x>w then return end
  term.setCursorPos(x,y); term.setTextColor(color or colors.white); term.setBackgroundColor(colors.black)
  write(fit(s,w-x+1))
+end
+function U.animateButtons(buttons)
+ if type(buttons)~="table" then return end
+ local palette={colors.cyan,colors.blue,colors.purple,colors.teal}
+ local phase=math.floor(os.clock()*4)%#palette
+ for _,b in ipairs(buttons) do
+  if type(b)=="table" and b.x and b.y and b.w and b.h then
+   local bg=palette[(phase+(b.x%#palette))%#palette+1]
+   fill(b.x,b.y,b.w,b.h,bg)
+   local label=fit(b.label or "",math.max(1,b.w-2))
+   local tx=b.x+math.max(0,math.floor((b.w-#label)/2))
+   local ty=b.y+math.floor((b.h-1)/2)
+   term.setCursorPos(tx,ty); term.setTextColor(colors.white); term.setBackgroundColor(bg); write(label)
+  end
+ end
 end
 function U.hit(buttons,x,y)
  if type(buttons)~="table" or type(x)~="number" or type(y)~="number" then return nil end
@@ -98,7 +113,7 @@ function U.click(buttons,onTick)
    local retry=U.button(2,math.max(1,rh-3),math.min(18,rw-2),"RECONNECT","reconnect",colors.blue,2)
    local e,a,b,c=os.pullEventRaw()
    if e=="timer" and a==animationTimer then
-    if onTick then pcall(onTick) end
+    if onTick then pcall(onTick) else U.animateButtons(buttons) end
     animationTimer=os.startTimer(0.25)
    end
    local x,y
