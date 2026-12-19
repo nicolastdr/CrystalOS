@@ -500,7 +500,6 @@ local function workspace()
   buttons[#buttons+1]=UI.button(math.max(2,w-12),h-2,10,"DESKTOP","back",colors.gray,1)
   local a=UI.click(buttons)
   if a=="back" then return elseif a=="prev" then page=math.max(1,page-1) elseif a=="next" then page=math.min(pages,page+1)
-  elseif a=="3d" then if gpuSession then Scene3D.run(gpuSession) else message("GPU NOT FOUND",{"Connect the Tom GPU to use 3D Lab."}) end
   elseif a=="files" then fileBrowser()
   elseif a=="calc" then calculator()
   elseif a=="notes" then notesApp()
