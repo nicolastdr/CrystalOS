@@ -1,16 +1,15 @@
 local UI=dofile("/CrystalOS/common/ui.lua")
 local Graphics=dofile("/CrystalOS/common/graphics.lua")
-local GPU=dofile("/CrystalOS/screen/gpu.lua")
-local Scene3D=dofile("/CrystalOS/screen/scene3d.lua")
+local Pixel=dofile("/CrystalOS/screen/pixel.lua")
 local Store=dofile("/CrystalOS/common/storage.lua")
 local Net=dofile("/CrystalOS/common/network.lua")
-local profile=Store.load("/CrystalOS/profile.dat",{role="screen",version="0.9.18"})
+local profile=Store.load("/CrystalOS/profile.dat",{role="screen",version="0.9.19"})
 local visual=Store.load("/CrystalOS/visual.dat",{enabled=true,animation="intense",theme="hybrid",density="comfortable",windowMode="hybrid"})
 UI.setVisualConfig(visual)
 local function saveVisual() Store.save("/CrystalOS/visual.dat",visual); UI.setVisualConfig(visual) end
 local state=Store.load("/CrystalOS/client.dat",{name=os.getComputerLabel() or ("Screen "..os.getComputerID()),serverId=nil,approved=false,credits=0,blocked=true})
 local localTerm=term.current()
-local monitorName,monitorTerm,modem,gpuSession
+local monitorName,monitorTerm,modem
 local lastStatus,lastHello=0,0
 local notifications={}
 local INSTALLED="/CrystalOS/installed_apps"
@@ -42,22 +41,24 @@ local function showWaiting()
  term.setCursorPos(2,11); term.setTextColor(colors.gray); write("Waiting for monitor...")
 end
 local function attachMonitor()
- local session,gpuName,gpuError=GPU.attach()
- if session then
-  gpuSession=session; monitorName=session.name; monitorTerm=session.terminal
-  term.redirect(monitorTerm); term.setBackgroundColor(colors.black); term.clear()
-  notify("GPU display connected",session.name.." ("..session.pixelWidth.." x "..session.pixelHeight.." px)")
-  return true
- end
- gpuSession=nil
  local name,mon,w,h=findMonitor()
- if not name then if gpuError then notify("GPU unavailable",gpuError) end; return false end
- monitorName=name; monitorTerm=mon; term.redirect(mon); mon.setTextScale(0.5)
- term.setBackgroundColor(colors.black); term.clear()
- notify("Display connected",name.." ("..w.." x "..h..")"); return true
+ if not name then return false end
+ monitorName=name; monitorTerm=mon
+ term.redirect(mon)
+ local enabled,pw,ph=Pixel.enable(mon)
+ if enabled then
+  term.setBackgroundColor(colors.black); term.clear()
+  Pixel.fill(1,1,w,h,colors.black)
+  notify("Graphics display connected",name.." ("..pw.." x "..ph.." px)")
+ else
+  pcall(mon.setTextScale,0.5)
+  term.setBackgroundColor(colors.black); term.clear()
+  notify("Text display connected",name.." | CC: Graphics unavailable: "..tostring(pw))
+ end
+ return true
 end
 local function detachMonitor()
- term.redirect(localTerm); monitorName=nil; monitorTerm=nil; gpuSession=nil; showWaiting()
+ if monitorTerm then Pixel.disable(monitorTerm) end; term.redirect(localTerm); monitorName=nil; monitorTerm=nil; showWaiting()
 end
 local function keyboard(prompt,default)
  local value=tostring(default or ""); local shift=false
@@ -480,7 +481,7 @@ local function runInstalled(id)
  if not ok then message("APP ERROR",{tostring(err)}) end
 end
 local function workspace()
- local apps={{"3D LAB","3d",colors.cyan},{"FILES","files",colors.blue},{"CALCULATOR","calc",colors.teal},{"NOTES","notes",colors.green},{"CLOCK","clock",colors.purple},{"SYSTEM INFO","info",colors.cyan},{"NETWORK","network",colors.orange},{"NOTIFICATIONS","alerts",colors.yellow},{"TASK MANAGER","tasks",colors.gray},{"SETTINGS","settings",colors.blue},{"APP STORE","store",colors.purple},{"MY APPS","myapps",colors.green}}
+ local apps={{"FILES","files",colors.blue},{"CALCULATOR","calc",colors.teal},{"NOTES","notes",colors.green},{"CLOCK","clock",colors.purple},{"SYSTEM INFO","info",colors.cyan},{"NETWORK","network",colors.orange},{"NOTIFICATIONS","alerts",colors.yellow},{"TASK MANAGER","tasks",colors.gray},{"SETTINGS","settings",colors.blue},{"APP STORE","store",colors.purple},{"MY APPS","myapps",colors.green}}
  local page=1
  while true do
   local w,h=UI.frame("CRYSTAL WORKSPACE","ALL TOOLS")
@@ -575,11 +576,5 @@ local function desktop()
  end
 end
 
-local function gpuEventLoop()
- while true do
-  if gpuSession then GPU.events(gpuSession) else os.pullEventRaw() end
- end
-end
-
 showWaiting()
-parallel.waitForAny(desktop,netLoop,gpuEventLoop)
+parallel.waitForAny(desktop,netLoop)
