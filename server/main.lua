@@ -118,24 +118,8 @@ local function ensureCode(d)
  for _=1,5000 do local c=makeCode(); if not db.codes[c] then d.code=c; db.codes[c]=d.id; return c end end
  return nil
 end
-local catalogSent={}
-local function sendCatalog(id)
- if not modem or not id then return end
- local now=os.clock()
- if catalogSent[id] and now-catalogSent[id]<8 then return end
- local ok,apps=pcall(listApps)
- if ok then
-  local sent=pcall(Net.send,id,"app_catalog",{apps=apps})
-  if sent then catalogSent[id]=now end
- else
-  pcall(Net.send,id,"app_error",{message="Could not read the server app catalog: "..tostring(apps):sub(1,140)})
- end
-end
 local function sendStatus(d)
- if modem then
-  Net.send(d.id,"status",{approved=d.approved==true,credits=d.credits or 0,blocked=not d.approved or (d.credits or 0)<=0,code=ensureCode(d)})
-  if d.approved and (tonumber(d.credits) or 0)>0 then sendCatalog(d.id) end
- end
+ if modem then Net.send(d.id,"status",{approved=d.approved==true,credits=d.credits or 0,blocked=not d.approved or (d.credits or 0)<=0,code=ensureCode(d)}) end
 end
 local function findCode(code)
  local id=db.codes[tostring(code or "")]; return id and find(id) or nil
@@ -362,8 +346,11 @@ while true do
  local e,a,b,c,d=os.pullEvent()
  if e=="rednet_message" then
   local sender,msg=a,b
-  if type(msg)=="table" and msg.channel==Net.channel then network(sender,msg.kind,msg.data) end
+  if type(msg)=="table" and msg.channel==Net.channel then
+   network(sender,msg.kind,msg.data)
+  end
  elseif e=="peripheral" or e=="peripheral_detach" then
+  -- Reopen Rednet when a modem is connected or replaced after server startup.
   modem=Net.open()
  elseif e=="mouse_click" or e=="monitor_touch" then
   local action=UI.hit(buttons,b,c)
