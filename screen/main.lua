@@ -540,13 +540,13 @@ local function desktop()
    if not accessOK() then UI.label(2,9,"Waiting for server authorization or credits.",colors.orange) end
    local buttons={}
    if large then
+    local buttonW=15+(tier-2)*2
     buttons={
      UI.button(2,11,buttonW,"WORKSPACE","workspace",colors.blue,2),
      UI.button(buttonW+4,11,buttonW-1,"APP STORE","store",colors.purple,2),
      UI.button(2,16,buttonW,"NETWORK","network",colors.teal,2),
      UI.button(buttonW+4,16,buttonW-1,"POWER OFF","power",colors.red,2)
     }
-    local buttonW=15+(tier-2)*2
     local px=buttonW*2+8; local pw=w-px-1
     Graphics.panel(px,4,pw,h-4,colors.gray,colors.lightBlue)
     Graphics.text(px+2,5,"SYSTEM OVERVIEW",colors.cyan,colors.gray,pw-4)
@@ -608,72 +608,6 @@ local function desktop()
   elseif a=="power" then term.redirect(localTerm); os.shutdown() end
  end
 end
-showWaiting(); os.pullEvent("peripheral"); attachMonitor() end end
-  local w,h=UI.frame("CRYSTAL OS","SCREEN MODE "..tostring(profile.version))
-  local large=w>=90 and h>=24
-  local ultra=w>=120 and h>=32
-  UI.label(2,4,state.name,colors.cyan)
-  UI.label(2,5,(accessOK() and "ONLINE" or "LOCKED").." | CREDITS "..string.format("%.1f",state.credits),accessOK() and colors.lime or colors.red)
-  UI.label(2,7,"Display: "..w.." x "..h.." | "..tostring(monitorName),colors.lightGray)
-  if not accessOK() then UI.label(2,9,"Waiting for server authorization or credits.",colors.orange) end
-  local buttons={}
-  if large then
-   local leftW=math.min(42,math.floor(w*.42))
-   buttons={
-    UI.button(2,11,math.min(19,leftW),"OPEN WORKSPACE","workspace",colors.blue,2),
-    UI.button(23,11,math.min(19,leftW-21),"APP STORE","store",colors.purple,2),
-    UI.button(2,15,math.min(19,leftW),"NETWORK","network",colors.teal,2),
-    UI.button(23,15,math.min(19,leftW-21),"POWER OFF","power",colors.red,2)
-   }
-   local px=math.max(46,leftW+4); local pw=w-px-1; local ph=h-4
-   Graphics.panel(px,4,pw,ph,colors.gray,colors.lightBlue)
-   Graphics.text(px+2,5,"SYSTEM OVERVIEW",colors.cyan,colors.gray,pw-4)
-   Graphics.hline(px+2,6,pw-4,colors.blue)
-   Graphics.text(px+2,8,"CONNECTION",colors.lightGray,colors.gray,12)
-   Graphics.text(px+16,8,accessOK() and "ONLINE" or "LOCKED",accessOK() and colors.lime or colors.red,colors.gray,pw-18)
-   Graphics.text(px+2,10,"SERVER ID",colors.lightGray,colors.gray,12)
-   Graphics.text(px+16,10,tostring(state.serverId or "NOT CONNECTED"),colors.white,colors.gray,pw-18)
-   Graphics.text(px+2,12,"CREDITS",colors.lightGray,colors.gray,12)
-   Graphics.text(px+16,12,string.format("%.1f",state.credits),colors.yellow,colors.gray,pw-18)
-   Graphics.text(px+2,14,"MODE",colors.lightGray,colors.gray,12)
-   Graphics.text(px+16,14,"SCREEN WORKSTATION",colors.white,colors.gray,pw-18)
-   if h>=28 then
-    Graphics.hline(px+2,16,pw-4,colors.blue)
-    Graphics.text(px+2,18,"DISPLAY CAPACITY",colors.cyan,colors.gray,pw-4)
-    local level=ultra and 4 or (w>=105 and 3 or 2)
-    local labels={"COMPACT","STANDARD","EXPANDED","ULTRA"}
-    Graphics.text(px+2,20,"DETAIL LEVEL: "..labels[level],colors.white,colors.gray,pw-4)
-    local barW=math.max(1,math.min(pw-4,level*math.floor((pw-4)/4)))
-    Graphics.rect(px+2,22,pw-4,1,colors.black)
-    Graphics.rect(px+2,22,barW,1,colors.lime)
-    Graphics.text(px+2,24,"RESOLUTION: "..w.." x "..h,colors.lightGray,colors.gray,pw-4)
-   end
-   if ultra and h>=34 then
-    Graphics.hline(px+2,26,pw-4,colors.blue)
-    Graphics.text(px+2,27,"LIVE SYSTEM ACTIVITY",colors.cyan,colors.gray,pw-4)
-    local bars=math.min(12,pw-6)
-    for i=1,bars do
-     local bh=1+((i*7+math.floor(os.clock()*3))%4)
-     Graphics.rect(px+2+i,h-2-bh,1,bh,({colors.cyan,colors.blue,colors.purple,colors.lime})[(i%4)+1])
-    end
-    Graphics.text(px+2,h-1,"UPTIME "..string.format("%.0f",os.clock()).."s",colors.lightGray,colors.gray,pw-4)
-   end
-  else
-   buttons={
-    UI.button(2,11,math.min(20,w-3),"OPEN WORKSPACE","workspace",colors.blue,2),
-    UI.button(math.max(2,w-20),11,18,"APP STORE","store",colors.purple,2),
-    UI.button(2,14,math.min(20,w-3),"NETWORK","network",colors.teal,2),
-    UI.button(math.max(2,w-20),14,18,"POWER OFF","power",colors.red,2)
-   }
-  end
-  local a=UI.click(buttons)
-  if a=="display_event" then if not monitorName or not peripheral.isPresent(monitorName) then detachMonitor() end; if monitorTerm then attachMonitor() end
-  elseif a=="reconnect" then state.serverId=nil; state.approved=false; state.blocked=true; lastStatus=0; modem=Net.open(); sendHello(); lastHello=os.clock(); save()
-  elseif a=="workspace" and accessOK() then workspace()
-  elseif a=="store" and accessOK() then appStore()
-  elseif a=="network" then networkApp()
-  elseif a=="power" then term.redirect(localTerm); os.shutdown() end
- end
-end
+
 showWaiting()
 parallel.waitForAny(desktop,netLoop)
