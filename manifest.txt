@@ -1,9 +1,6 @@
-0.9.18
+0.9.19
 screen/main.lua
-screen/gpu.lua
-screen/term_emu.lua
-screen/scene3d.lua
-screen/THIRD_PARTY_LICENSES.txt
+screen/pixel.lua
 common/graphics.lua
 common/ui.lua
 common/storage.lua
@@ -18,4 +15,3 @@ mobile/main.lua
 server/apps/chat.lua
 app_repository/chat/main.lua
 app_repository/chat/app.dat
-
