@@ -118,8 +118,24 @@ local function ensureCode(d)
  for _=1,5000 do local c=makeCode(); if not db.codes[c] then d.code=c; db.codes[c]=d.id; return c end end
  return nil
 end
+local catalogSent={}
+local function sendCatalog(id)
+ if not modem or not id then return end
+ local now=os.clock()
+ if catalogSent[id] and now-catalogSent[id]<8 then return end
+ local ok,apps=pcall(listApps)
+ if ok then
+  local sent=pcall(Net.send,id,"app_catalog",{apps=apps})
+  if sent then catalogSent[id]=now end
+ else
+  pcall(Net.send,id,"app_error",{message="Could not read the server app catalog: "..tostring(apps):sub(1,140)})
+ end
+end
 local function sendStatus(d)
- if modem then Net.send(d.id,"status",{approved=d.approved==true,credits=d.credits or 0,blocked=not d.approved or (d.credits or 0)<=0,code=ensureCode(d)}) end
+ if modem then
+  Net.send(d.id,"status",{approved=d.approved==true,credits=d.credits or 0,blocked=not d.approved or (d.credits or 0)<=0,code=ensureCode(d)})
+  if d.approved and (tonumber(d.credits) or 0)>0 then sendCatalog(d.id) end
+ end
 end
 local function findCode(code)
  local id=db.codes[tostring(code or "")]; return id and find(id) or nil
@@ -340,88 +356,70 @@ local function draw()
  end
  return buttons
 end
-local function networkLoop()
- while true do
-  if not modem then modem=Net.open() end
-  if modem then
-   local sender,msg=rednet.receive(Net.channel,1)
-   if sender and type(msg)=="table" and msg.channel==Net.channel then
-    local ok,err=pcall(network,sender,msg.kind,msg.data)
-    if not ok then
-     pcall(Net.send,sender,"app_error",{message="Server request error: "..tostring(err):sub(1,180)})
+while true do
+ billingTick()
+ local buttons=draw()
+ local e,a,b,c,d=os.pullEvent()
+ if e=="rednet_message" then
+  local sender,msg=a,b
+  if type(msg)=="table" and msg.channel==Net.channel then network(sender,msg.kind,msg.data) end
+ elseif e=="peripheral" or e=="peripheral_detach" then
+  modem=Net.open()
+ elseif e=="mouse_click" or e=="monitor_touch" then
+  local action=UI.hit(buttons,b,c)
+  if action=="prev" then page=math.max(1,page-1)
+  elseif action=="next" then page=page+1
+  elseif action=="save" then save()
+  elseif action=="back" then screen=screen=="billing" and "device" or "home"
+  elseif action=="billing" then screen="billing"
+  elseif action=="apps" then screen="apps"
+  elseif action=="messages" then screen="messages"
+  elseif action=="clearmessages" then db.ownerMessages={}; save()
+  elseif type(action)=="string" and action:match("^reply:") then
+   local i=tonumber(action:sub(7)); local m=db.ownerMessages[i]
+   if m then
+    local target=findCode(m.code); local reply=UI.ask("Reply to "..m.from,"")
+    if target and reply and reply~="" then Net.send(target.id,"store_reply",{text=reply,app=m.app}); m.replied=true; save() end
+   end
+  elseif action=="createapp" then createApp()
+  elseif type(action)=="string" and action:match("^editapp:") then local id=action:sub(9); if safeId(id) then
+    local aw,ah=UI.frame("APP ACTIONS",id)
+    local ex=UI.button(2,6,20,"EDIT SOURCE","edit",colors.blue,2)
+    local diskButton=UI.button(2,9,20,"CREATE APP DISK","disk",colors.green,2)
+    local back=UI.button(2,ah-2,14,"BACK","back",colors.gray,2)
+    local act=UI.click({ex,diskButton,back})
+    if act=="edit" then shell.run("edit",fs.combine(APPROOT,id).."/main.lua")
+    elseif act=="disk" then
+     local app=readApp(id); local drive
+     for _,side in ipairs(peripheral.getNames()) do if peripheral.getType(side)=="drive" and peripheral.call(side,"isDiskPresent") then drive=side; break end end
+     if app and drive then
+      local root=peripheral.call(drive,"getMountPath")
+      if root then
+       local f=fs.open(root.."/crystal_app.dat","w")
+       if f then f.write(textutils.serialize({id=app.id,name=app.name,description=app.description,version=app.version,code=app.code})); f.close(); UI.frame("APP DISK CREATED","REMOVE THE DISK") else UI.frame("DISK ERROR","CANNOT WRITE") end
+      end
+     else UI.frame("INSERT A DISK","NO DISK DRIVE FOUND") end
+     sleep(1)
     end
    end
-  else
-   os.pullEvent("peripheral")
-  end
- end
-end
-
-local function interfaceLoop()
- while true do
-  billingTick()
-  local buttons=draw()
-  local e,a,b,c,d=os.pullEvent()
-  if e=="peripheral" or e=="peripheral_detach" then
-   modem=Net.open()
-  elseif e=="mouse_click" or e=="monitor_touch" then
-   local action=UI.hit(buttons,b,c)
-   if action=="prev" then page=math.max(1,page-1)
-   elseif action=="next" then page=page+1
-   elseif action=="save" then save()
-   elseif action=="back" then screen=screen=="billing" and "device" or "home"
-   elseif action=="billing" then screen="billing"
-   elseif action=="apps" then screen="apps"
-   elseif action=="messages" then screen="messages"
-   elseif action=="clearmessages" then db.ownerMessages={}; save()
-   elseif type(action)=="string" and action:match("^reply:") then
-    local i=tonumber(action:sub(7)); local m=db.ownerMessages[i]
-    if m then
-     local target=findCode(m.code); local reply=UI.ask("Reply to "..m.from,"")
-     if target and reply and reply~="" then Net.send(target.id,"store_reply",{text=reply,app=m.app}); m.replied=true; save() end
-    end
-   elseif action=="createapp" then createApp()
-   elseif type(action)=="string" and action:match("^editapp:") then local id=action:sub(9); if safeId(id) then
-     local aw,ah=UI.frame("APP ACTIONS",id)
-     local ex=UI.button(2,6,20,"EDIT SOURCE","edit",colors.blue,2)
-     local diskButton=UI.button(2,9,20,"CREATE APP DISK","disk",colors.green,2)
-     local back=UI.button(2,ah-2,14,"BACK","back",colors.gray,2)
-     local act=UI.click({ex,diskButton,back})
-     if act=="edit" then shell.run("edit",fs.combine(APPROOT,id).."/main.lua")
-     elseif act=="disk" then
-      local app=readApp(id); local drive
-      for _,side in ipairs(peripheral.getNames()) do if peripheral.getType(side)=="drive" and peripheral.call(side,"isDiskPresent") then drive=side; break end end
-      if app and drive then
-       local root=peripheral.call(drive,"getMountPath")
-       if root then
-        local f=fs.open(root.."/crystal_app.dat","w")
-        if f then f.write(textutils.serialize({id=app.id,name=app.name,description=app.description,version=app.version,code=app.code})); f.close(); UI.frame("APP DISK CREATED","REMOVE THE DISK") else UI.frame("DISK ERROR","CANNOT WRITE") end
-       end
-      else UI.frame("INSERT A DISK","NO DISK DRIVE FOUND") end
-      sleep(1)
-     end
-    end
-   elseif action=="toggle" then local d=selectedDevice(); if d then d.approved=not d.approved; d.denied=false; if d.approved and (tonumber(d.credits) or 0)<=0 then d.credits=tonumber(db.billing.planCredits) or 100 end; sendStatus(d); save() end
-   elseif action=="add" then local d=selectedDevice(); if d then d.credits=math.max(0,(d.credits or 0)+(tonumber(UI.ask("Add credits",10)) or 0)); sendStatus(d); save() end
-   elseif action=="set" then local d=selectedDevice(); if d then d.credits=math.max(0,tonumber(UI.ask("New balance",d.credits or 0)) or 0); sendStatus(d); save() end
-   elseif type(action)=="number" then selected=action; screen="device"
-   elseif type(action)=="string" and action:match("^allow:") then local id=tonumber(action:match(":(%d+)")); local d=find(id); if d then d.approved=true; d.denied=false; if (tonumber(d.credits) or 0)<=0 then d.credits=tonumber(db.billing.planCredits) or 100 end; sendStatus(d); save() end
-   elseif type(action)=="string" and action:match("^mode:") then local d=selectedDevice(); if d then deviceRules(d).mode=action:sub(6); save() end
-   elseif action=="edit" then
-    local d=selectedDevice()
-    if d then
-     local r=deviceRules(d)
-     r.timeRate=math.max(0,tonumber(UI.ask("Credits per minute",r.timeRate)) or r.timeRate)
-     r.usageRate=math.max(0,tonumber(UI.ask("Credits per app open",r.usageRate)) or r.usageRate)
-     r.planCredits=math.max(0,tonumber(UI.ask("Plan credits",r.planCredits)) or r.planCredits)
-     local period=UI.ask("Plan period daily/weekly/monthly",r.planPeriod)
-     if period=="daily" or period=="weekly" or period=="monthly" then r.planPeriod=period end
-     d.nextPlanAt=os.epoch("utc")+(r.planPeriod=="weekly" and 7 or (r.planPeriod=="monthly" and 30 or 1))*86400000
-     save()
-    end
+  elseif action=="toggle" then local d=selectedDevice(); if d then d.approved=not d.approved; d.denied=false; if d.approved and (tonumber(d.credits) or 0)<=0 then d.credits=tonumber(db.billing.planCredits) or 100 end; sendStatus(d); save() end
+  elseif action=="add" then local d=selectedDevice(); if d then d.credits=math.max(0,(d.credits or 0)+(tonumber(UI.ask("Add credits",10)) or 0)); sendStatus(d); save() end
+  elseif action=="set" then local d=selectedDevice(); if d then d.credits=math.max(0,tonumber(UI.ask("New balance",d.credits or 0)) or 0); sendStatus(d); save() end
+  elseif type(action)=="number" then selected=action; screen="device"
+  elseif type(action)=="string" and action:match("^allow:") then local id=tonumber(action:match(":(%d+)")); local d=find(id); if d then d.approved=true; d.denied=false; if (tonumber(d.credits) or 0)<=0 then d.credits=tonumber(db.billing.planCredits) or 100 end; sendStatus(d); save() end
+  elseif type(action)=="string" and action:match("^mode:") then local d=selectedDevice(); if d then deviceRules(d).mode=action:sub(6); save() end
+  elseif action=="edit" then
+   local d=selectedDevice()
+   if d then
+    local r=deviceRules(d)
+    r.timeRate=math.max(0,tonumber(UI.ask("Credits per minute",r.timeRate)) or r.timeRate)
+    r.usageRate=math.max(0,tonumber(UI.ask("Credits per app open",r.usageRate)) or r.usageRate)
+    r.planCredits=math.max(0,tonumber(UI.ask("Plan credits",r.planCredits)) or r.planCredits)
+    local period=UI.ask("Plan period daily/weekly/monthly",r.planPeriod)
+    if period=="daily" or period=="weekly" or period=="monthly" then r.planPeriod=period end
+    d.nextPlanAt=os.epoch("utc")+(r.planPeriod=="weekly" and 7 or (r.planPeriod=="monthly" and 30 or 1))*86400000
+    save()
    end
   end
  end
 end
-
-parallel.waitForAny(networkLoop,interfaceLoop)
