@@ -64,7 +64,10 @@ function G.pieChart(cx,cy,r,percent,phase)
   for x=-r,r do
    local d=(x*x)/(r*r)+(y*y)/(r*r)
    if d<=1 then
-    local angle=math.atan2 and math.atan2(y,x) or math.atan(y,x)
+    local angle
+    if x>0 then angle=math.atan(y/x)
+    elseif x<0 then angle=math.atan(y/x)+(y>=0 and math.pi or -math.pi)
+    elseif y>0 then angle=math.pi/2 else angle=-math.pi/2 end
     if angle<0 then angle=angle+math.pi*2 end
     local shifted=(angle+phase)%(math.pi*2)
     local c=shifted<=angleLimit and colors.lime or colors.blue
