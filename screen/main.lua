@@ -1,4 +1,5 @@
 local UI=dofile("/CrystalOS/common/ui.lua")
+pcall(function() dofile("/CrystalOS/common/audio.lua").system("boot") end)
 local Graphics=dofile("/CrystalOS/common/graphics.lua")
 local Store=dofile("/CrystalOS/common/storage.lua")
 local Net=dofile("/CrystalOS/common/network.lua")
@@ -17,6 +18,7 @@ local USER="/CrystalOS/arquivos do usuario"
 fs.makeDir(INSTALLED); fs.makeDir(USER)
 local function save() Store.save("/CrystalOS/client.dat",state) end
 local function notify(title,message)
+ pcall(function() dofile("/CrystalOS/common/audio.lua").system("notify") end)
  notifications[#notifications+1]={title=tostring(title),message=tostring(message),time=os.clock()}
  while #notifications>40 do table.remove(notifications,1) end
 end
