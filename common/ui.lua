@@ -1,5 +1,11 @@
 local U={}
 local G=dofile("/CrystalOS/common/graphics.lua")
+local pixelOK,Pixel=pcall(dofile,"/CrystalOS/screen/pixel.lua")
+if not pixelOK then Pixel=nil end
+local function writeAt(x,y,s,fg,bg)
+ if Pixel and Pixel.text(x,y,s,fg,bg) then return end
+ term.setCursorPos(x,y); term.setTextColor(fg or colors.white); term.setBackgroundColor(bg or colors.black); write(s)
+end
 local visual={enabled=false,animation="off",theme="classic",density="comfortable",windowMode="hybrid"}
 function U.setVisualConfig(config)
  if type(config)=="table" then
@@ -32,6 +38,7 @@ local function fill(x,y,w,h,bg)
  local tw,th=term.getSize()
  x=clamp(math.floor(x),1,tw); y=clamp(math.floor(y),1,th)
  w=math.max(0,math.min(math.floor(w),tw-x+1)); h=math.max(0,math.min(math.floor(h),th-y+1))
+ if Pixel and Pixel.fill(x,y,w,h,bg) then return end
  term.setBackgroundColor(bg)
  for row=y,y+h-1 do term.setCursorPos(x,row); write(string.rep(" ",w)) end
 end
@@ -42,11 +49,10 @@ function U.frame(title,subtitle)
  -- Flat header: deliberately no gradients, highlight strips or shadow rows.
  fill(1,1,w,2,colors.gray)
  fill(1,1,1,2,accent())
- term.setCursorPos(2,1); term.setTextColor(colors.white); term.setBackgroundColor(colors.gray)
- write("CRYSTAL")
- term.setCursorPos(2,2); term.setTextColor(colors.white); write(fit(title,w-9))
+ writeAt(2,1,"CRYSTAL",colors.white,colors.gray)
+ writeAt(2,2,fit(title,w-9),colors.white,colors.gray)
  if subtitle and w>#subtitle+8 then
-  term.setCursorPos(w-#subtitle-5,2); term.setTextColor(colors.lightGray); write(subtitle)
+  writeAt(w-#subtitle-5,2,subtitle,colors.lightGray,colors.gray)
  end
  U.button(w-5,1,4,"X","back",colors.red,1)
  term.setTextColor(colors.white); term.setBackgroundColor(colors.black)
@@ -61,14 +67,13 @@ function U.button(x,y,w,label,action,color,height)
  local text=fit(label,math.max(1,w-2))
  local tx=x+math.max(0,math.floor((w-#text)/2))
  local ty=y+math.floor((h-1)/2)
- term.setCursorPos(tx,ty); term.setTextColor(colors.white); term.setBackgroundColor(bg); write(text)
+ writeAt(tx,ty,text,colors.white,bg)
  return {x=x,y=y,w=w,h=h,action=action}
 end
 function U.label(x,y,s,color)
  local w,h=term.getSize()
  if y<1 or y>h or x<1 or x>w then return end
- term.setCursorPos(x,y); term.setTextColor(color or colors.white); term.setBackgroundColor(colors.black)
- write(fit(s,w-x+1))
+ writeAt(x,y,fit(s,w-x+1),color or colors.white,colors.black)
 end
 function U.hit(buttons,x,y)
  if type(buttons)~="table" or type(x)~="number" or type(y)~="number" then return nil end
