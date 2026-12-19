@@ -611,7 +611,13 @@ local function desktop()
   elseif a=="chart_disk" then visual.chartMode="disk"; saveVisual(); redraw()
   elseif a=="chart_graph" then visual.chartMode="graph"; saveVisual(); redraw()
   elseif a=="workspace" and accessOK() then workspace()
-  elseif a=="store" and accessOK() then appStore()
+  elseif a=="store" and accessOK() then
+   local ok,storeError=pcall(appStore)
+   if not ok then
+    local detail=tostring(storeError or "Unknown App Store error")
+    notify("App Store error",detail)
+    message("APP STORE ERROR",{detail:sub(1,math.max(1,math.min(90,#detail))),"The desktop and server connection will remain active.","Please report this error for diagnosis."})
+   end
   elseif a=="network" then networkApp()
   elseif a=="power" then term.redirect(localTerm); os.shutdown() end
  end
