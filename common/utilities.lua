@@ -30,7 +30,7 @@ local function create(UI, appId)
    UI.label(2,6,fit(value=="" and (options.placeholder or "_") or value,boxWidth),colors.white)
    local buttons={}
    local keyTop=8
-   if h<15 then keyTop=math.max(5,h-8) end
+   if h<16 then keyTop=math.max(6,h-8) end
    for row,line in ipairs(rows) do
     local count=#line
     local gap=w>=36 and 1 or 0
