@@ -1,4 +1,5 @@
 local U={}
+local G=dofile("/CrystalOS/common/graphics.lua")
 local visual={enabled=false,animation="off",theme="classic",density="comfortable",windowMode="hybrid"}
 function U.setVisualConfig(config)
  if type(config)=="table" then
@@ -9,7 +10,8 @@ function U.setVisualConfig(config)
   visual.windowMode=config.windowMode or "hybrid"
  end
 end
-function U.getGraphics() return G end\nfunction U.getVisualConfig()
+function U.getGraphics() return G end
+function U.getVisualConfig()
  local copy={}
  for k,v in pairs(visual) do copy[k]=v end
  return copy
@@ -33,7 +35,8 @@ local function fill(x,y,w,h,bg)
  term.setBackgroundColor(bg)
  for row=y,y+h-1 do term.setCursorPos(x,row); write(string.rep(" ",w)) end
 end
-function U.animate() end\nfunction U.frame(title,subtitle)
+function U.animate() end
+function U.frame(title,subtitle)
  local w,h=term.getSize()
  term.setBackgroundColor(colors.black); term.clear()
  G.rect(1,1,w,h,colors.black)
