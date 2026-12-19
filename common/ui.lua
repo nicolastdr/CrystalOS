@@ -1,9 +1,6 @@
 local U={}
 local G=dofile("/CrystalOS/common/graphics.lua")
-local pixelOK,Pixel=pcall(dofile,"/CrystalOS/screen/pixel.lua")
-if not pixelOK then Pixel=nil end
 local function writeAt(x,y,s,fg,bg)
- if Pixel and Pixel.text(x,y,s,fg,bg) then return end
  term.setCursorPos(x,y); term.setTextColor(fg or colors.white); term.setBackgroundColor(bg or colors.black); write(s)
 end
 local visual={enabled=false,animation="off",theme="classic",density="comfortable",windowMode="hybrid"}
@@ -38,7 +35,6 @@ local function fill(x,y,w,h,bg)
  local tw,th=term.getSize()
  x=clamp(math.floor(x),1,tw); y=clamp(math.floor(y),1,th)
  w=math.max(0,math.min(math.floor(w),tw-x+1)); h=math.max(0,math.min(math.floor(h),th-y+1))
- if Pixel and Pixel.fill(x,y,w,h,bg) then return end
  term.setBackgroundColor(bg)
  for row=y,y+h-1 do term.setCursorPos(x,row); write(string.rep(" ",w)) end
 end
@@ -74,7 +70,6 @@ function U.label(x,y,s,color)
  local w,h=term.getSize()
  if y<1 or y>h or x<1 or x>w then return end
  local shown=fit(s,w-x+1)
- if Pixel then Pixel.fill(x,y,#shown,1,colors.black) end
  writeAt(x,y,shown,color or colors.white,colors.black)
 end
 function U.hit(buttons,x,y)
@@ -104,11 +99,6 @@ function U.click(buttons)
    if e=="mouse_click" then x,y=b,c
    elseif e=="crystal_monitor_touch" then
     x,y=b,c
-    -- CC: Graphics reports touch positions in pixels; UI hitboxes use terminal cells.
-    if Pixel and Pixel.active() and type(x)=="number" and type(y)=="number" then
-     x=math.floor((x-1)/6)+1
-     y=math.floor((y-1)/9)+1
-    end
    end
    if x and y and y==1 and x>=rw-5 then return "back" end
    if x and y and U.hit({retry},x,y)=="reconnect" then return "reconnect" end
@@ -120,11 +110,6 @@ function U.click(buttons)
    if e=="mouse_click" then x,y=b,c
    elseif e=="crystal_monitor_touch" then
     x,y=b,c
-    -- CC: Graphics touch positions are pixels; convert them to terminal cells.
-    if Pixel and Pixel.active() and type(x)=="number" and type(y)=="number" then
-     x=math.floor((x-1)/6)+1
-     y=math.floor((y-1)/9)+1
-    end
    end
    if x and y then
     local tw=term.getSize()
