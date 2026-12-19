@@ -50,7 +50,7 @@ return function(crystal)
   elseif a=="settings" then page="settings"
   elseif a=="masterup" or a=="masterdown" or a=="systemup" or a=="systemdown" or a=="appsup" or a=="appsdown" then
    local s=audio.settings()
-   local key=a:match("^(%a+)") 
+   local key=a:sub(1,6)=="master" and "master" or a:sub(1,6)=="system" and "system" or "apps"
    local direction=a:match("up$") and .1 or -.1
    audio.configure({[key]=math.max(0,math.min(1,s[key]+direction))}); status="Volume updated."
   elseif type(a)=="string" and a:match("^note:") then
