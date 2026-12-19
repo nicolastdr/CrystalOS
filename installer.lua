@@ -1,5 +1,5 @@
 -- Crystal OS installer and updater 0.9.6
-local VERSION="0.9.12"
+local VERSION="0.9.13"
 local BASE="https://raw.githubusercontent.com/nicolastdr/CrystalOS/main/"
 local ROOT="/CrystalOS"
 local args={...}
@@ -110,7 +110,7 @@ local ok,err=pcall(function()
    or (role=="client" and path:match("^client/"))
    or (role=="server" and path:match("^server/"))
    or (role=="mobile" and (path:match("^mobile/") or path=="client/runtime.lua" or path=="client/messenger.lua"))
-   or (role=="screen" and path:match("^screen/"))
+   or (role=="screen" and (path:match("^screen/") or path=="client/runtime.lua"))
    or (role=="server" and path:match("^app_repository/"))
  end
 
