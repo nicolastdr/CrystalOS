@@ -1,5 +1,8 @@
-0.9.16
+0.9.18
 screen/main.lua
+screen/gpu.lua
+screen/term_emu.lua
+screen/scene3d.lua
 common/graphics.lua
 common/ui.lua
 common/storage.lua
