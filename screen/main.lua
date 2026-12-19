@@ -565,10 +565,10 @@ local function desktop()
     for _,v in ipairs(modeButtons) do buttons[#buttons+1]=v end
     local capacity=math.min(100,math.floor((w*h)/(120*32)*100))
     if visual.chartMode=="graph" then
-     local gh=math.max(4,math.min(8,h-25))
-     Graphics.lineChart(px+2,20,pw-4,gh,os.clock()*1.6)
-     Graphics.text(px+2,21+gh,"LIVE VISUAL PULSE",colors.lightGray,colors.gray,pw-4)
-     Graphics.text(px+2,23+gh,"DISPLAY CAPACITY INDEX: "..capacity.."%",colors.lime,colors.gray,pw-4)
+     local gh=math.max(3,math.min(8,h-22))
+     Graphics.lineChart(px+2,19,pw-4,gh,os.clock()*1.6)
+     Graphics.text(px+2,19+gh,"LIVE VISUAL PULSE",colors.lightGray,colors.gray,pw-4)
+     Graphics.text(px+2,20+gh,"DISPLAY CAPACITY INDEX: "..capacity.."%",colors.lime,colors.gray,pw-4)
     else
      local radius=math.max(2,math.min(5,math.floor((h-22)/2),math.floor((pw-19)/4)))
      local cy=math.min(h-6,23+radius)
