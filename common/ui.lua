@@ -102,10 +102,7 @@ function U.click(buttons)
    local e,a,b,c=os.pullEventRaw()
    local x,y
    if e=="mouse_click" or e=="monitor_touch" then x,y=b,c end
-   if x and y and Pixel and Pixel.active() then
-    x=math.floor(x/6)+1
-    y=math.floor(y/9)+1
-   end
+   -- CC:Tweaked monitor_touch coordinates are already 1-based terminal cells.
    if x and y and y==1 and x>=rw-5 then return "back" end
    if x and y and U.hit({retry},x,y)=="reconnect" then return "reconnect" end
   else
@@ -115,12 +112,7 @@ function U.click(buttons)
    local x,y
    if e=="mouse_click" or e=="monitor_touch" then x,y=b,c end
    if x and y then
-    -- CC: Graphics reports monitor_touch (and graphics mouse input) in
-    -- zero-based physical pixels. UI hitboxes are still terminal cells.
-    if Pixel and Pixel.active() then
-     x=math.floor(x/6)+1
-     y=math.floor(y/9)+1
-    end
+    -- CC:Tweaked mouse and monitor touch coordinates are already terminal cells.
     local tw=term.getSize()
     if y==1 and x>=tw-5 then return "back" end
     local action=U.hit(buttons,x,y); if action~=nil then return action end
