@@ -1,5 +1,4 @@
 local UI=dofile("/CrystalOS/common/ui.lua")
-pcall(function() dofile("/CrystalOS/common/audio.lua").system("boot") end)
 local Graphics=dofile("/CrystalOS/common/graphics.lua")
 local Store=dofile("/CrystalOS/common/storage.lua")
 local Net=dofile("/CrystalOS/common/network.lua")
@@ -9,7 +8,6 @@ UI.setVisualConfig(visual)
 visual.chartMode=visual.chartMode or "disk"
 local function saveVisual() Store.save("/CrystalOS/visual.dat",visual); UI.setVisualConfig(visual) end
 local state=Store.load("/CrystalOS/client.dat",{name=os.getComputerLabel() or ("Screen "..os.getComputerID()),serverId=nil,approved=false,credits=0,blocked=true})
-state.appCatalog=type(state.appCatalog)=="table" and state.appCatalog or nil
 local localTerm=term.current()
 local monitorName,monitorTerm,modem
 local lastStatus,lastHello=0,0
@@ -19,7 +17,6 @@ local USER="/CrystalOS/arquivos do usuario"
 fs.makeDir(INSTALLED); fs.makeDir(USER)
 local function save() Store.save("/CrystalOS/client.dat",state) end
 local function notify(title,message)
- pcall(function() dofile("/CrystalOS/common/audio.lua").system("notify") end)
  notifications[#notifications+1]={title=tostring(title),message=tostring(message),time=os.clock()}
  while #notifications>40 do table.remove(notifications,1) end
 end
@@ -111,12 +108,7 @@ local function netLoop()
      state.blocked=msg.data.blocked==true or not state.approved or state.credits<=0
      lastStatus=os.clock(); save()
      notify("Server status",state.blocked and "Access is blocked." or "Access authorized.")
-    elseif msg.kind=="app_catalog" and type(msg.data)=="table" then
-     state.appCatalog=type(msg.data.apps)=="table" and msg.data.apps or {}
-     state.appCatalogAt=os.clock()
-     save()
-     os.queueEvent("screen_net_message",msg.kind,msg.data)
-    elseif msg.kind=="app_error" or msg.kind=="store_reply" then
+    elseif msg.kind=="app_catalog" or msg.kind=="app_error" or msg.kind=="store_reply" then
      os.queueEvent("screen_net_message",msg.kind,msg.data or {})
     end
    end
@@ -400,8 +392,10 @@ end
 local function appStore()
  if not accessOK() then message("APP STORE LOCKED",{"Connect and authorize this screen on the server first."}); return end
  if not state.serverId then message("STORE OFFLINE",{"No server is selected."}); return end
- local catalog=type(state.appCatalog)=="table" and state.appCatalog or nil
- if not catalog then message("STORE SYNCING",{"The server has not sent the app catalog yet.","Wait a moment and open the App Store again."}); return end
+ Net.send(state.serverId,"app_list_request",{})
+ local kind,data,err=waitNetwork(6)
+ if kind~="app_catalog" then message("STORE UNAVAILABLE",{tostring((data and data.message) or err or "The server did not answer.")}); return end
+ local catalog=type(data.apps)=="table" and data.apps or {}
  local page=1
  while true do
   local w,h=UI.frame("APP STORE","SERVER CATALOG")
@@ -615,13 +609,7 @@ local function desktop()
   elseif a=="chart_disk" then visual.chartMode="disk"; saveVisual(); redraw()
   elseif a=="chart_graph" then visual.chartMode="graph"; saveVisual(); redraw()
   elseif a=="workspace" and accessOK() then workspace()
-  elseif a=="store" and accessOK() then
-   local ok,storeError=pcall(appStore)
-   if not ok then
-    local detail=tostring(storeError or "Unknown App Store error")
-    notify("App Store error",detail)
-    message("APP STORE ERROR",{detail:sub(1,math.max(1,math.min(90,#detail))),"The desktop and server connection will remain active.","Please report this error for diagnosis."})
-   end
+  elseif a=="store" and accessOK() then appStore()
   elseif a=="network" then networkApp()
   elseif a=="power" then term.redirect(localTerm); os.shutdown() end
  end
