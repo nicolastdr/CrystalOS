@@ -1,4 +1,4 @@
-0.9.32
+0.9.33
 screen/main.lua
 common/graphics.lua
 common/ui.lua
@@ -16,5 +16,3 @@ mobile/main.lua
 server/apps/chat.lua
 app_repository/chat/main.lua
 app_repository/chat/app.dat
-app_repository/synthesizer/main.lua
-app_repository/synthesizer/app.dat
