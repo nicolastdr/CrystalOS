@@ -1,6 +1,5 @@
 0.9.19
 screen/main.lua
-screen/pixel.lua
 common/graphics.lua
 common/ui.lua
 common/storage.lua
