@@ -160,6 +160,7 @@ function U.click(buttons,onTick)
      if x>=button.x and x<button.x+button.w and y>=button.y and y<button.y+button.h then hit=button; break end
     end
     local action=hit and hit.action
+    if e=="mouse_drag" and hit then G.border(hit.x,hit.y,hit.w,hit.h,colors.white) end
     if action~=nil and e~="mouse_drag" then pressFeedback(hit); return action end
    end
   end
