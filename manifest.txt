@@ -1,4 +1,4 @@
-0.9.19
+0.9.20
 screen/main.lua
 common/graphics.lua
 common/ui.lua
