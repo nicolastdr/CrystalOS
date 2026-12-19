@@ -101,7 +101,8 @@ end
 local accessGuard=nil
 function U.setAccessGuard(fn) accessGuard=fn end
 function U.click(buttons,onTick)
- local animationTimer=onTick and os.startTimer(0.25) or nil
+ local animate=visual.enabled and visual.animation~="off"
+ local animationTimer=(onTick or animate) and os.startTimer(0.25) or nil
  while true do
   if accessGuard and not accessGuard() then
    U.frame("ACCESS LOCKED","SERVER")
@@ -123,7 +124,7 @@ function U.click(buttons,onTick)
   else
    local e,a,b,c=os.pullEvent()
    if e=="timer" and a==animationTimer then
-    if onTick then pcall(onTick) end
+    if onTick then pcall(onTick) elseif animate then U.animateButtons(buttons) end
     animationTimer=os.startTimer(0.25)
    end
    if e=="peripheral" or e=="peripheral_detach" or e=="monitor_resize" then return "display_event" end
