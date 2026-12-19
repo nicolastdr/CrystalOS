@@ -1,18 +1,19 @@
 local UI=dofile("/CrystalOS/common/ui.lua")
 local Store=dofile("/CrystalOS/common/storage.lua")
 local Net=dofile("/CrystalOS/common/network.lua")
-local profile=Store.load("/CrystalOS/profile.dat",{role="screen",version="0.9.9"})
+local profile=Store.load("/CrystalOS/profile.dat",{role="screen",version="0.9.13"})
 local state=Store.load("/CrystalOS/client.dat",{name=os.getComputerLabel() or ("Screen "..os.getComputerID()),serverId=nil,approved=false,credits=0,blocked=true})
 local localTerm=term.current()
 local monitorName,monitorTerm,modem
 local lastStatus,lastHello=0,0
 local notifications={}
-local tasks={"Desktop"}
-local running=true
+local INSTALLED="/CrystalOS/installed_apps"
+local USER="/CrystalOS/arquivos do usuario"
+fs.makeDir(INSTALLED); fs.makeDir(USER)
 local function save() Store.save("/CrystalOS/client.dat",state) end
 local function notify(title,message)
  notifications[#notifications+1]={title=tostring(title),message=tostring(message),time=os.clock()}
- while #notifications>30 do table.remove(notifications,1) end
+ while #notifications>40 do table.remove(notifications,1) end
 end
 local function findMonitor()
  for _,name in ipairs(peripheral.getNames()) do
@@ -21,15 +22,13 @@ local function findMonitor()
    if ok and mon then
     pcall(mon.setTextScale,0.5)
     local w,h=mon.getSize()
-    -- Four by three blocks at scale 0.5 provide approximately 28x15 characters.
     if w>=28 and h>=15 then return name,mon,w,h end
    end
   end
  end
 end
 local function showWaiting()
- term.redirect(localTerm)
- term.setBackgroundColor(colors.black); term.clear()
+ term.redirect(localTerm); term.setBackgroundColor(colors.black); term.clear()
  term.setCursorPos(2,2); term.setTextColor(colors.cyan); write("CRYSTAL OS - SCREEN MODE")
  term.setCursorPos(2,5); term.setTextColor(colors.orange); write("A compatible monitor is required.")
  term.setCursorPos(2,7); term.setTextColor(colors.lightGray); write("Connect a monitor at least 4 blocks wide")
@@ -39,68 +38,50 @@ end
 local function attachMonitor()
  local name,mon,w,h=findMonitor()
  if not name then return false end
- monitorName=name; monitorTerm=mon
- term.redirect(mon)
- mon.setTextScale(0.5)
- w,h=mon.getSize()
+ monitorName=name; monitorTerm=mon; term.redirect(mon); mon.setTextScale(0.5)
  term.setBackgroundColor(colors.black); term.clear()
  notify("Display connected",name.." ("..w.." x "..h..")")
  return true
 end
 local function detachMonitor()
- term.redirect(localTerm); monitorName=nil; monitorTerm=nil
- showWaiting()
+ term.redirect(localTerm); monitorName=nil; monitorTerm=nil; showWaiting()
 end
 local function keyboard(prompt,default)
- local value=tostring(default or "")
- local shift=false
- local rows={"1234567890","qwertyuiop","asdfghjkl","zxcvbnm"}
+ local value=tostring(default or ""); local shift=false
  while true do
   if not monitorTerm then return nil end
   local w,h=UI.frame("ON-SCREEN KEYBOARD","INPUT")
-  UI.label(2,4,prompt,colors.cyan)
-  UI.label(2,6,value,colors.white)
-  local buttons={}
-  local keyRows={ "1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm" }
-  local compact=h<20
-  local y=compact and 7 or 8
-  for _,line in ipairs(keyRows) do
-   local count=#line
-   local gap=w>=26 and 1 or 0
+  UI.label(2,4,prompt,colors.cyan); UI.label(2,6,value,colors.white)
+  local buttons={}; local rows={"1234567890","qwertyuiop","asdfghjkl","zxcvbnm"}
+  local compact=h<20; local y=compact and 7 or 8
+  for _,line in ipairs(rows) do
+   local count=#line; local gap=w>=26 and 1 or 0
    local bw=math.max(1,math.floor((w-4-(count-1)*gap)/count))
-   local total=count*bw+(count-1)*gap
-   local x=math.max(2,math.floor((w-total)/2)+1)
+   local total=count*bw+(count-1)*gap; local x=math.max(2,math.floor((w-total)/2)+1)
    for i=1,count do
-    local ch=line:sub(i,i)
-    if shift and ch:match("%a") then ch=ch:upper() end
+    local ch=line:sub(i,i); if shift and ch:match("%a") then ch=ch:upper() end
     buttons[#buttons+1]=UI.button(x+(i-1)*(bw+gap),y,bw,ch,"key:"..ch,colors.blue,compact and 1 or 2)
    end
    y=y+(compact and 1 or 3)
   end
-  local bottomY=math.min(h-4,y+1)
-  if w<24 then
-   buttons[#buttons+1]=UI.button(2,bottomY,3,"SH","shift",colors.purple,2)
-   buttons[#buttons+1]=UI.button(5,bottomY,5,"SPACE","space",colors.gray,2)
-   buttons[#buttons+1]=UI.button(10,bottomY,5,"BK","backspace",colors.orange,2)
-   buttons[#buttons+1]=UI.button(2,h-2,w-3,"ENTER","enter",colors.green,2)
-  else
-   buttons[#buttons+1]=UI.button(2,bottomY,math.max(6,math.floor(w*0.18)),"SHIFT","shift",colors.purple,2)
-   buttons[#buttons+1]=UI.button(math.floor(w*0.22),bottomY,math.max(8,math.floor(w*0.25)),"SPACE","space",colors.gray,2)
-   buttons[#buttons+1]=UI.button(math.floor(w*0.49),bottomY,math.max(7,math.floor(w*0.2)),"BACK","backspace",colors.orange,2)
-   buttons[#buttons+1]=UI.button(math.max(2,w-10),h-2,9,"ENTER","enter",colors.green,2)
-  end
-  local action=UI.click(buttons)
-  if action=="enter" then return value
-  elseif action=="shift" then shift=not shift
-  elseif action=="space" then value=value.." "
-  elseif action=="backspace" then value=value:sub(1,-2)
-  elseif type(action)=="string" and action:sub(1,4)=="key:" then value=value..action:sub(5) end
+  local by=math.min(h-4,y+1)
+  buttons[#buttons+1]=UI.button(2,by,math.max(5,math.floor(w*.18)),"SHIFT","shift",colors.purple,1)
+  buttons[#buttons+1]=UI.button(math.max(2,math.floor(w*.22)),by,math.max(6,math.floor(w*.22)),"SPACE","space",colors.gray,1)
+  buttons[#buttons+1]=UI.button(math.max(2,math.floor(w*.47)),by,math.max(6,math.floor(w*.2)),"DELETE","backspace",colors.orange,1)
+  buttons[#buttons+1]=UI.button(math.max(2,w-10),h-2,9,"ENTER","enter",colors.green,1)
+  local a=UI.click(buttons)
+  if a=="enter" then return value
+  elseif a=="shift" then shift=not shift
+  elseif a=="space" then value=value.." "
+  elseif a=="backspace" then value=value:sub(1,-2)
+  elseif type(a)=="string" and a:sub(1,4)=="key:" then value=value..a:sub(5) end
  end
 end
 local function sendHello()
- if not modem then return end
- local payload={name=state.name,version=profile.version,deviceType="screen"}
- if state.serverId then Net.send(state.serverId,"hello",payload) else Net.broadcast("hello",payload) end
+ if modem then
+  local payload={name=state.name,version=profile.version,deviceType="screen"}
+  if state.serverId then Net.send(state.serverId,"hello",payload) else Net.broadcast("hello",payload) end
+ end
 end
 local function netLoop()
  local timer=os.startTimer(0.5)
@@ -108,13 +89,15 @@ local function netLoop()
   local e,a,b=os.pullEventRaw()
   if e=="rednet_message" then
    local id,msg=a,b
-   if type(msg)=="table" and msg.channel==Net.channel and msg.kind=="status" and type(msg.data)=="table" then
-    if not state.serverId or state.serverId==id then
+   if type(msg)=="table" and msg.channel==Net.channel then
+    if msg.kind=="status" and type(msg.data)=="table" and (not state.serverId or state.serverId==id) then
      state.serverId=id; state.approved=msg.data.approved==true
      state.credits=tonumber(msg.data.credits) or 0
      state.blocked=msg.data.blocked==true or not state.approved or state.credits<=0
      lastStatus=os.clock(); save()
      notify("Server status",state.blocked and "Access is blocked." or "Access authorized.")
+    elseif msg.kind=="app_catalog" or msg.kind=="app_error" or msg.kind=="store_reply" then
+     os.queueEvent("screen_net_message",msg.kind,msg.data or {})
     end
    end
   elseif e=="timer" and a==timer then
@@ -135,52 +118,171 @@ local function accessOK()
  return state.approved and not state.blocked and modem~=nil and lastStatus>0 and os.clock()-lastStatus<=3
 end
 UI.setAccessGuard(accessOK)
-local function back(title,lines)
- local w,h=UI.frame(title,"SCREEN MODE")
- for i,v in ipairs(lines) do UI.label(2,4+i,v) end
- UI.click({UI.button(2,h-2,14,"BACK","back",colors.gray,2)})
+local function message(title,lines)
+ local w,h=UI.frame(title,"CRYSTAL OS")
+ local y=4
+ for _,line in ipairs(lines or {}) do if y<h-3 then UI.label(2,y,line,colors.lightGray); y=y+1 end end
+ UI.click({UI.button(2,h-2,math.min(16,w-2),"BACK","back",colors.gray,1)})
+end
+local function waitNetwork(timeout)
+ local timer=os.startTimer(timeout or 5)
+ while true do
+  local e,a,b=os.pullEventRaw()
+  if e=="screen_net_message" then return a,b end
+  if e=="timer" and a==timer then return nil,nil,"timeout" end
+ end
+end
+local function safeName(name)
+ return type(name)=="string" and name~="" and name~="." and name~=".." and not name:find("/",1,true) and not name:find("\\",1,true)
+end
+local function fileInfo(path)
+ local w,h=UI.frame("FILE INFORMATION","DETAILS")
+ local name=fs.getName(path)
+ UI.label(2,4,"Name: "..name,colors.cyan)
+ UI.label(2,5,"Type: "..(fs.isDir(path) and "Folder" or "File"))
+ UI.label(2,6,"Size: "..fs.getSize(path).." bytes")
+ UI.label(2,7,"Path: "..path,colors.lightGray)
+ UI.click({UI.button(2,h-2,14,"BACK","back",colors.gray,1)})
 end
 local function fileBrowser()
- local path="/CrystalOS/arquivos do usuario"
+ local path=USER; local page=1; local selected=nil; local clipboard=nil
  while true do
+  if not fs.exists(path) then path=USER end
   local w,h=UI.frame("FILE MANAGER",path)
-  local entries=fs.list(path); table.sort(entries)
+  local entries=fs.list(path); table.sort(entries,function(a,b) return a:lower()<b:lower() end)
+  local per=math.max(1,math.min(5,math.floor((h-11)/2)))
+  local pages=math.max(1,math.ceil(#entries/per)); page=math.max(1,math.min(page,pages))
   local buttons={}
-  local y=4
-  for i,name in ipairs(entries) do
-   if y>h-5 then break end
-   local full=fs.combine(path,name)
-   UI.label(2,y,(fs.isDir(full) and "[DIR] " or "[FILE] ")..name)
-   buttons[#buttons+1]=UI.button(math.max(2,w-12),y,11,fs.isDir(full) and "OPEN" or "INFO","item:"..name,colors.blue,1)
-   y=y+2
+  UI.label(2,4,"ITEMS "..#entries.." | PAGE "..page.."/"..pages,colors.cyan)
+  for i=(page-1)*per+1,math.min(#entries,page*per) do
+   local name=entries[i]; local full=fs.combine(path,name); local y=6+((i-1)%per)*2
+   UI.label(2,y,(fs.isDir(full) and "[DIR] " or "[FILE] ")..name,selected==name and colors.yellow or colors.white)
+   buttons[#buttons+1]=UI.button(math.max(2,w-13),y,12,fs.isDir(full) and "OPEN" or "SELECT","item:"..name,colors.blue,1)
   end
-  buttons[#buttons+1]=UI.button(2,h-2,12,"UP","up",colors.gray,2)
-  buttons[#buttons+1]=UI.button(math.max(15,w-14),h-2,13,"NEW FOLDER","newfolder",colors.teal,2)
+  local by=h-4
+  buttons[#buttons+1]=UI.button(2,by,7,"UP","up",colors.gray,1)
+  buttons[#buttons+1]=UI.button(10,by,8,"HOME","home",colors.gray,1)
+  buttons[#buttons+1]=UI.button(19,by,math.max(8,math.min(13,w-20)),"NEW DIR","mkdir",colors.teal,1)
+  buttons[#buttons+1]=UI.button(2,h-2,9,"NEW FILE","newfile",colors.green,1)
+  buttons[#buttons+1]=UI.button(12,h-2,8,"RENAME","rename",colors.orange,1)
+  buttons[#buttons+1]=UI.button(21,h-2,8,"DELETE","delete",colors.red,1)
+  buttons[#buttons+1]=UI.button(math.max(2,w-17),h-2,8,"COPY","copy",colors.purple,1)
+  buttons[#buttons+1]=UI.button(math.max(2,w-9),h-2,8,"PASTE","paste",clipboard and colors.green or colors.gray,1)
+  if pages>1 then
+   buttons[#buttons+1]=UI.button(math.max(2,w-18),4,8,"PREV","prev",colors.gray,1)
+   buttons[#buttons+1]=UI.button(math.max(2,w-9),4,8,"NEXT","next",colors.gray,1)
+  end
   local a=UI.click(buttons)
-  if a=="up" then return
-  elseif a=="newfolder" then
-   local name=keyboard("New folder name","New folder")
-   if name and name~="" then fs.makeDir(fs.combine(path,name)) end
+  if a=="up" then
+   if path~=USER then path=fs.getDir(path); if path=="" then path=USER end; page=1 end
+  elseif a=="home" then path=USER; page=1; selected=nil
+  elseif a=="prev" then page=math.max(1,page-1)
+  elseif a=="next" then page=math.min(pages,page+1)
+  elseif a=="mkdir" then
+   local n=keyboard("Folder name","New folder")
+   if safeName(n) then local target=fs.combine(path,n); if not fs.exists(target) then fs.makeDir(target) else message("ALREADY EXISTS",{"An item with that name already exists."}) end end
+  elseif a=="newfile" then
+   local n=keyboard("File name","New file.txt")
+   if safeName(n) then local target=fs.combine(path,n); if not fs.exists(target) then local f=fs.open(target,"w"); if f then f.write(""); f.close() end; selected=n else message("ALREADY EXISTS",{"An item with that name already exists."}) end end
+  elseif a=="rename" then
+   if selected and fs.exists(fs.combine(path,selected)) then
+    local n=keyboard("New name",selected)
+    if safeName(n) and not fs.exists(fs.combine(path,n)) then fs.move(fs.combine(path,selected),fs.combine(path,n)); selected=n end
+   else message("SELECT AN ITEM",{"Choose an item first using SELECT or OPEN."}) end
+  elseif a=="delete" then
+   if selected and fs.exists(fs.combine(path,selected)) then
+    local confirm=UI.frame("DELETE ITEM","CONFIRM")
+    UI.label(2,5,"Delete "..selected.."?",colors.red)
+    local c=UI.click({UI.button(2,h-3,12,"DELETE","yes",colors.red,1),UI.button(16,h-3,12,"CANCEL","no",colors.gray,1)})
+    if c=="yes" then fs.delete(fs.combine(path,selected)); selected=nil; page=1 end
+   else message("SELECT AN ITEM",{"Choose an item first."}) end
+  elseif a=="copy" then
+   if selected and fs.exists(fs.combine(path,selected)) then clipboard=fs.combine(path,selected); notify("File manager","Copied "..selected) else message("SELECT AN ITEM",{"Choose an item first."}) end
+  elseif a=="paste" then
+   if clipboard and fs.exists(clipboard) then
+    local name=fs.getName(clipboard); local target=fs.combine(path,name); local suffix=1
+    while fs.exists(target) do target=fs.combine(path,name.." - copy "..suffix); suffix=suffix+1 end
+    local ok,err=pcall(fs.copy,clipboard,target)
+    if ok then selected=fs.getName(target); notify("File manager","Item pasted.") else message("COPY ERROR",{tostring(err)}) end
+   end
   elseif type(a)=="string" and a:sub(1,5)=="item:" then
    local name=a:sub(6); local full=fs.combine(path,name)
-   if fs.isDir(full) then path=full
-   else back("FILE INFO",{name,"Size: "..fs.getSize(full).." bytes"}) end
+   if fs.isDir(full) then path=full; page=1; selected=nil
+   else selected=name; fileInfo(full) end
   end
  end
 end
-local function notificationsApp()
- local w,h=UI.frame("NOTIFICATIONS","SYSTEM")
- local y=4
- for i=#notifications,1,-1 do
-  local n=notifications[i]
-  if y>h-4 then break end
-  UI.label(2,y,n.title,colors.cyan); UI.label(2,y+1,n.message,colors.lightGray); y=y+3
+local function notesApp()
+ local path=fs.combine(USER,"notes.txt")
+ if not fs.exists(path) then local f=fs.open(path,"w"); if f then f.write("CRYSTAL OS NOTES\n"); f.close() end end
+ while true do
+  local w,h=UI.frame("NOTES","PERSONAL")
+  local f=fs.open(path,"r"); local raw=f and f.readAll() or ""; if f then f.close() end
+  UI.label(2,4,"Saved notes: "..#raw.." characters",colors.cyan)
+  local y=6
+  for line in raw:gmatch("[^\n]+") do if y>h-5 then break end; UI.label(2,y,line); y=y+1 end
+  local a=UI.click({UI.button(2,h-4,14,"ADD LINE","add",colors.green,1),UI.button(18,h-4,14,"CLEAR NOTES","clear",colors.red,1),UI.button(2,h-2,12,"BACK","back",colors.gray,1)})
+  if a=="back" then return
+  elseif a=="add" then local line=keyboard("Note text",""); if line and line~="" then local out=fs.open(path,"a"); if out then out.writeLine(line); out.close() end end
+  elseif a=="clear" then local out=fs.open(path,"w"); if out then out.write("CRYSTAL OS NOTES\n"); out.close() end end
  end
- UI.click({UI.button(2,h-2,14,"CLEAR","clear",colors.orange,2),UI.button(math.max(18,w-14),h-2,12,"BACK","back",colors.gray,2)})
- notifications={}
 end
-local function taskManager()
- back("TASK MANAGER",{"Crystal OS Desktop - running","Network monitor - running","Display: "..tostring(monitorName),"Mode: SCREEN"})
+local function calculator()
+ local current=""; local result="Use buttons to calculate."
+ while true do
+  local w,h=UI.frame("CALCULATOR","TOOLS")
+  UI.label(2,4,"Expression: "..current,colors.cyan)
+  UI.label(2,6,"Result: "..tostring(result),colors.lime)
+  local keys={"7","8","9","/","4","5","6","*","1","2","3","-","0",".","=","+"}
+  local buttons={}
+  local bw=math.max(4,math.floor((w-6)/4))
+  for i,k in ipairs(keys) do
+   local col=(i-1)%4; local row=math.floor((i-1)/4)
+   buttons[#buttons+1]=UI.button(2+col*(bw+1),8+row*2,bw,k,"key:"..k,k=="=" and colors.green or colors.blue,1)
+  end
+  buttons[#buttons+1]=UI.button(2,h-2,10,"CLEAR","clear",colors.red,1)
+  buttons[#buttons+1]=UI.button(math.max(2,w-12),h-2,10,"BACK","back",colors.gray,1)
+  local a=UI.click(buttons)
+  if a=="back" then return elseif a=="clear" then current=""; result="Cleared."
+  elseif type(a)=="string" and a:sub(1,4)=="key:" then
+   local k=a:sub(5)
+   if k=="=" then
+    local x,op,y=current:match("^%s*(-?[%d%.]+)%s*([%+%-%*/])%s*(-?[%d%.]+)%s*$")
+    x=tonumber(x); y=tonumber(y)
+    if x and y then
+     if op=="+" then result=x+y elseif op=="-" then result=x-y elseif op=="*" then result=x*y elseif y~=0 then result=x/y else result="Division by zero" end
+    else result="Use: number operator number" end
+   else current=current..k end
+  end
+ end
+end
+local function clockApp()
+ while true do
+  local w,h=UI.frame("CLOCK","SYSTEM")
+  local t=os.time(); local hour=math.floor(t)%24; local minute=math.floor((t-math.floor(t))*60)
+  UI.label(2,5,string.format("%02d:%02d",hour,minute),colors.cyan)
+  UI.label(2,7,"Minecraft time: "..tostring(os.time("ingame")),colors.lightGray)
+  UI.label(2,9,"Computer ID: "..os.getComputerID(),colors.gray)
+  local a=UI.click({UI.button(2,h-2,12,"BACK","back",colors.gray,1)})
+  if a=="back" then return end
+ end
+end
+local function systemInfo()
+ local w,h=UI.frame("SYSTEM INFORMATION","ABOUT")
+ local lines={"Device: "..state.name,"Computer ID: "..os.getComputerID(),"Mode: SCREEN","Crystal OS: "..tostring(profile.version),"Monitor: "..tostring(monitorName),"Resolution: "..w.." x "..h,"Modem: "..tostring(modem),"Server ID: "..tostring(state.serverId),"Authorized: "..tostring(state.approved),"Credits: "..tostring(state.credits),"Free space: "..tostring(fs.getFreeSpace("/"))}
+ for i,line in ipairs(lines) do if i<h-5 then UI.label(2,3+i,line) end end
+ UI.click({UI.button(2,h-2,12,"BACK","back",colors.gray,1)})
+end
+local function networkApp()
+ local w,h=UI.frame("NETWORK CENTER","CONNECTION")
+ UI.label(2,4,"Modem: "..tostring(modem),colors.cyan)
+ UI.label(2,5,"Server ID: "..tostring(state.serverId))
+ UI.label(2,6,"Last status: "..tostring(lastStatus))
+ UI.label(2,7,"Connection: "..(accessOK() and "ONLINE" or "OFFLINE"),accessOK() and colors.lime or colors.red)
+ UI.label(2,8,"Authorized: "..tostring(state.approved))
+ local a=UI.click({UI.button(2,10,20,"RECONNECT SERVER","reconnect",colors.teal,1),UI.button(2,h-2,12,"BACK","back",colors.gray,1)})
+ if a=="reconnect" then state.serverId=nil; state.approved=false; state.blocked=true; lastStatus=0; modem=Net.open(); sendHello(); lastHello=os.clock(); save()
+ elseif a=="back" then return end
 end
 local function settings()
  while true do
@@ -188,47 +290,145 @@ local function settings()
   UI.label(2,4,"Computer: "..state.name)
   UI.label(2,5,"Monitor: "..tostring(monitorName))
   UI.label(2,6,"Resolution: "..w.." x "..h)
-  local a=UI.click({
-   UI.button(2,9,math.min(24,w-3),"CHANGE NAME","name",colors.blue,2),
-   UI.button(2,12,math.min(24,w-3),"RECONNECT SERVER","reconnect",colors.teal,2),
-   UI.button(2,h-2,12,"BACK","back",colors.gray,2)
-  })
+  UI.label(2,7,"Access: "..(accessOK() and "AUTHORIZED" or "LOCKED"))
+  local a=UI.click({UI.button(2,9,math.min(24,w-3),"CHANGE NAME","name",colors.blue,1),UI.button(2,11,math.min(24,w-3),"RECONNECT SERVER","reconnect",colors.teal,1),UI.button(2,h-2,12,"BACK","back",colors.gray,1)})
   if a=="back" then return
-  elseif a=="name" then
-   local name=keyboard("Computer name",state.name)
-   if name and name~="" then state.name=name; save(); sendHello() end
+  elseif a=="name" then local name=keyboard("Computer name",state.name); if name and name~="" then state.name=name; save(); sendHello() end
   elseif a=="reconnect" then state.serverId=nil; state.approved=false; state.blocked=true; lastStatus=0; modem=Net.open(); sendHello() end
+ end
+end
+local function notificationsApp()
+ while true do
+  local w,h=UI.frame("NOTIFICATIONS","SYSTEM")
+  local per=math.max(1,math.floor((h-7)/2)); local page=1
+  local pages=math.max(1,math.ceil(#notifications/per))
+  UI.label(2,4,"Recent system messages: "..#notifications,colors.cyan)
+  for i=math.max(1,#notifications-per+1),#notifications do
+   local n=notifications[i]; local y=5+(i-math.max(1,#notifications-per+1))*2
+   if y<h-3 then UI.label(2,y,n.title,colors.yellow); UI.label(2,y+1,n.message,colors.lightGray) end
+  end
+  local a=UI.click({UI.button(2,h-2,12,"CLEAR","clear",colors.orange,1),UI.button(math.max(2,w-12),h-2,10,"BACK","back",colors.gray,1)})
+  if a=="back" then return elseif a=="clear" then notifications={} end
+ end
+end
+local function appStore()
+ if not accessOK() then message("APP STORE LOCKED",{"Connect and authorize this screen on the server first."}); return end
+ if not state.serverId then message("STORE OFFLINE",{"No server is selected."}); return end
+ Net.send(state.serverId,"app_list_request",{})
+ local kind,data,err=waitNetwork(6)
+ if kind~="app_catalog" then message("STORE UNAVAILABLE",{tostring((data and data.message) or err or "The server did not answer.")}); return end
+ local catalog=type(data.apps)=="table" and data.apps or {}
+ local page=1
+ while true do
+  local w,h=UI.frame("APP STORE","SERVER CATALOG")
+  local per=math.max(1,math.min(5,math.floor((h-9)/2)))
+  local pages=math.max(1,math.ceil(#catalog/per)); page=math.max(1,math.min(page,pages))
+  UI.label(2,4,"Available applications: "..#catalog,colors.cyan)
+  local buttons={}
+  if #catalog==0 then UI.label(2,7,"The server has no published applications.",colors.orange) end
+  for i=(page-1)*per+1,math.min(#catalog,page*per) do
+   local item=catalog[i]; local y=6+((i-1)%per)*2
+   UI.label(2,y,item.name.." v"..tostring(item.version),colors.white)
+   buttons[#buttons+1]=UI.button(math.max(2,w-13),y,12,"DETAILS","detail:"..item.id,colors.blue,1)
+  end
+  UI.label(2,h-4,"PAGE "..page.."/"..pages,colors.gray)
+  buttons[#buttons+1]=UI.button(2,h-2,8,"PREV","prev",colors.gray,1)
+  buttons[#buttons+1]=UI.button(11,h-2,8,"NEXT","next",colors.gray,1)
+  buttons[#buttons+1]=UI.button(math.max(2,w-12),h-2,10,"BACK","back",colors.gray,1)
+  local a=UI.click(buttons)
+  if a=="back" then return elseif a=="prev" then page=math.max(1,page-1) elseif a=="next" then page=math.min(pages,page+1)
+  elseif type(a)=="string" and a:sub(1,7)=="detail:" then
+   local item; for _,v in ipairs(catalog) do if v.id==a:sub(8) then item=v end end
+   if item then
+    local dw,dh=UI.frame(item.name,"APP DETAILS")
+    UI.label(2,4,item.description or "No description.",colors.lightGray)
+    UI.label(2,6,"Version: "..tostring(item.version),colors.cyan)
+    local diskApp
+    for _,side in ipairs(peripheral.getNames()) do
+     if peripheral.getType(side)=="drive" then
+      local ok,present=pcall(peripheral.call,side,"isDiskPresent")
+      if ok and present then
+       local mount=peripheral.call(side,"getMountPath")
+       if mount and fs.exists(mount.."/crystal_app.dat") then
+        local f=fs.open(mount.."/crystal_app.dat","r")
+        if f then local good,obj=pcall(textutils.unserialize,f.readAll()); f.close(); if good and type(obj)=="table" and obj.id==item.id and type(obj.code)=="string" then diskApp=obj end end
+       end
+      end
+     end
+    end
+    UI.label(2,8,diskApp and "Compatible app disk detected." or "Install requires its special app disk.",diskApp and colors.lime or colors.orange)
+    local act=UI.click({UI.button(2,dh-5,16,"INSTALL","install",diskApp and colors.green or colors.gray,1),UI.button(math.max(20,dw-18),dh-5,16,"CONTACT OWNER","message",colors.teal,1),UI.button(2,dh-2,12,"BACK","back",colors.gray,1)})
+    if act=="install" and diskApp then
+     local base=fs.combine(INSTALLED,item.id); fs.makeDir(base)
+     local f=fs.open(base.."/main.lua","w")
+     if f then f.write(diskApp.code); f.close(); Store.save(base.."/app.dat",{id=item.id,name=diskApp.name or item.name,description=diskApp.description or item.description or "",version=diskApp.version or item.version or "1.0"}); notify("App Store",item.name.." installed."); message("APP INSTALLED",{item.name.." is ready in My Apps."})
+     else message("INSTALL ERROR",{"Could not save the application."}) end
+    elseif act=="message" then
+     local msg=keyboard("Request app: "..item.name,"Please make this app available.")
+     if msg and msg~="" then Net.send(state.serverId,"store_message",{app=item.name,text=msg}); message("REQUEST SENT",{"Your request was sent to the server owner."}) end
+    end
+   end
+  end
+ end
+end
+local function taskManager()
+ local w,h=UI.frame("TASK MANAGER","SYSTEM")
+ local lines={"Crystal OS desktop: running","Network service: running","Display service: running","File Manager: available","App Store: available"}
+ for i,line in ipairs(lines) do if i<h-5 then UI.label(2,4+i,line) end end
+ UI.click({UI.button(2,h-2,12,"BACK","back",colors.gray,1)})
+end
+local function workspace()
+ local apps={{"FILES","files",colors.blue},{"CALCULATOR","calc",colors.teal},{"NOTES","notes",colors.green},{"CLOCK","clock",colors.purple},{"SYSTEM INFO","info",colors.cyan},{"NETWORK","network",colors.orange},{"NOTIFICATIONS","alerts",colors.yellow},{"TASK MANAGER","tasks",colors.gray},{"SETTINGS","settings",colors.blue},{"APP STORE","store",colors.purple}}
+ local page=1
+ while true do
+  local w,h=UI.frame("CRYSTAL WORKSPACE","ALL TOOLS")
+  local cols=w>=60 and 3 or 2; local rows=math.max(1,math.floor((h-8)/3))
+  local per=cols*rows; local pages=math.max(1,math.ceil(#apps/per)); page=math.max(1,math.min(page,pages))
+  UI.label(2,4,"One place for your system tools and applications.",colors.lightGray)
+  local buttons={}
+  for i=(page-1)*per+1,math.min(#apps,page*per) do
+   local item=apps[i]; local n=i-(page-1)*per-1; local col=n%cols; local row=math.floor(n/cols)
+   local bw=math.max(7,math.floor((w-4-(cols-1))/cols))
+   buttons[#buttons+1]=UI.button(2+col*(bw+1),6+row*3,bw,item[1],item[2],item[3],2)
+  end
+  UI.label(2,h-4,"PAGE "..page.."/"..pages,colors.gray)
+  buttons[#buttons+1]=UI.button(2,h-2,10,"PREVIOUS","prev",colors.gray,1)
+  buttons[#buttons+1]=UI.button(13,h-2,10,"NEXT","next",colors.gray,1)
+  buttons[#buttons+1]=UI.button(math.max(2,w-12),h-2,10,"DESKTOP","back",colors.gray,1)
+  local a=UI.click(buttons)
+  if a=="back" then return elseif a=="prev" then page=math.max(1,page-1) elseif a=="next" then page=math.min(pages,page+1)
+  elseif a=="files" then fileBrowser()
+  elseif a=="calc" then calculator()
+  elseif a=="notes" then notesApp()
+  elseif a=="clock" then clockApp()
+  elseif a=="info" then systemInfo()
+  elseif a=="network" then networkApp()
+  elseif a=="alerts" then notificationsApp()
+  elseif a=="tasks" then taskManager()
+  elseif a=="settings" then settings()
+  elseif a=="store" then appStore() end
  end
 end
 local function desktop()
  while true do
-  if not monitorTerm then
-   if not attachMonitor() then showWaiting(); os.pullEvent("peripheral"); attachMonitor() end
-  end
-  local w,h=UI.frame("CRYSTAL OS","SCREEN MODE  "..tostring(profile.version))
+  if not monitorTerm then if not attachMonitor() then showWaiting(); os.pullEvent("peripheral"); attachMonitor() end end
+  local w,h=UI.frame("CRYSTAL OS","SCREEN MODE "..tostring(profile.version))
   UI.label(2,4,state.name,colors.cyan)
   UI.label(2,5,(accessOK() and "ONLINE" or "LOCKED").." | CREDITS "..string.format("%.1f",state.credits),accessOK() and colors.lime or colors.red)
   UI.label(2,7,"Display: "..w.." x "..h.." | "..tostring(monitorName),colors.lightGray)
   if not accessOK() then UI.label(2,9,"Waiting for server authorization or credits.",colors.orange) end
-  local cols=w>=60 and 4 or (w>=36 and 3 or 2)
-  local bw=math.max(5,math.floor((w-4-(cols-1))/cols))
-  local items={{"FILE","files",colors.blue},{"TASK","tasks",colors.teal},{"ALRT","notices",colors.purple},{"SET","settings",colors.orange},{"NET","network",colors.cyan}}
-  local buttons={}
-  for i,item in ipairs(items) do
-   local col=(i-1)%cols; local row=math.floor((i-1)/cols)
-   buttons[#buttons+1]=UI.button(2+col*(bw+1),11+row*3,bw,item[1],item[2],item[3],2)
-  end
-  buttons[#buttons+1]=UI.button(math.max(2,w-12),h-2,10,"POWER","power",colors.red,2)
+  local buttons={
+   UI.button(2,11,math.min(20,w-3),"OPEN WORKSPACE","workspace",colors.blue,2),
+   UI.button(math.max(2,w-20),11,18,"APP STORE","store",colors.purple,2),
+   UI.button(2,14,math.min(20,w-3),"NETWORK","network",colors.teal,2),
+   UI.button(math.max(2,w-20),14,18,"POWER OFF","power",colors.red,2)
+  }
   local a=UI.click(buttons)
-  if a=="display_event" then
-   if not monitorName or not peripheral.isPresent(monitorName) then detachMonitor() end
-   if not monitorTerm then attachMonitor() else attachMonitor() end
+  if a=="display_event" then if not monitorName or not peripheral.isPresent(monitorName) then detachMonitor() end; if monitorTerm then attachMonitor() end
   elseif a=="reconnect" then state.serverId=nil; state.approved=false; state.blocked=true; lastStatus=0; modem=Net.open(); sendHello(); lastHello=os.clock(); save()
-  elseif a=="files" and accessOK() then fileBrowser()
-  elseif a=="tasks" then taskManager()
-  elseif a=="notices" then notificationsApp()
-  elseif a=="settings" then settings()
-  elseif a=="network" then back("NETWORK",{"Modem: "..tostring(modem),"Server ID: "..tostring(state.serverId),"Last status: "..tostring(lastStatus),"Authorized: "..tostring(state.approved)})
+  elseif a=="workspace" and accessOK() then workspace()
+  elseif a=="store" and accessOK() then appStore()
+  elseif a=="network" then networkApp()
   elseif a=="power" then term.redirect(localTerm); os.shutdown() end
  end
 end
