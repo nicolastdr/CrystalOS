@@ -162,7 +162,7 @@ local function create(UI, appId)
  function D.log(level,...)
   local parts={}
   for i=1,select("#",...) do parts[#parts+1]=stringify(select(i,...)) end
-  local line="["..textutils.formatTime(os.time(),true).."] ["..string.upper(tostring(level or "INFO")).."] "..table.concat(parts," ")
+  local line="["..tostring(os.clock()).."] ["..string.upper(tostring(level or "INFO")).."] "..table.concat(parts," ")
   if fs then
    pcall(function()
     fs.makeDir("/CrystalOS/logs/apps")
@@ -200,14 +200,12 @@ local function create(UI, appId)
   local start=os.clock(); local result={pcall(fn,...)}
   local elapsed=os.clock()-start
   if not result[1] then D.error(result[2]); return false,result[2],elapsed end
-  table.remove(result,1)
-  return true,unpack(result),elapsed
+  return true,result[2],elapsed
  end
  function D.benchmark(fn,...)
   local start=os.clock(); local result={pcall(fn,...)}; local elapsed=os.clock()-start
   if not result[1] then return nil,result[2],elapsed end
-  table.remove(result,1)
-  return unpack(result),nil,elapsed
+  return result[2],nil,elapsed
  end
  U.debug=D
  U.version="1.0"
