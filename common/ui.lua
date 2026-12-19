@@ -111,6 +111,7 @@ end
 local function pressFeedback(button)
  if not button then return end
  local bg=button.baseColor or accent()
+ pcall(function() dofile("/CrystalOS/common/audio.lua").system("click") end)
  fill(button.x,button.y,button.w,button.h,colors.white)
  local label=fit(button.label or "",math.max(1,button.w-2))
  local tx=button.x+math.max(0,math.floor((button.w-#label)/2))
