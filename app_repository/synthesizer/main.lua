@@ -24,8 +24,13 @@ return function(crystal)
    ui.label(2,8,"MASTER VOLUME: "..math.floor(audio.settings().master*100).."%",c.white)
    ui.label(2,9,"SYSTEM VOLUME: "..math.floor(audio.settings().system*100).."%",c.white)
    ui.label(2,10,"APP VOLUME: "..math.floor(audio.settings().apps*100).."%",c.white)
-   bs[#bs+1]=ui.button(2,11,math.max(8,w-4),"MASTER -","masterdown",c.gray,1)
-   bs[#bs+1]=ui.button(2,13,math.max(8,w-4),"MASTER +","masterup",c.gray,1)
+   local half=math.max(5,math.floor((w-5)/2))
+   bs[#bs+1]=ui.button(2,11,half,"MASTER -","masterdown",c.gray,1)
+   bs[#bs+1]=ui.button(3+half,11,half,"MASTER +","masterup",c.gray,1)
+   bs[#bs+1]=ui.button(2,12,half,"SYSTEM -","systemdown",c.gray,1)
+   bs[#bs+1]=ui.button(3+half,12,half,"SYSTEM +","systemup",c.gray,1)
+   bs[#bs+1]=ui.button(2,13,half,"APPS -","appsdown",c.gray,1)
+   bs[#bs+1]=ui.button(3+half,13,half,"APPS +","appsup",c.gray,1)
   end
   bs[#bs+1]=ui.button(2,h-3,math.max(8,math.floor((w-5)/2)),"KEYBOARD","keys",c.blue,1)
   bs[#bs+1]=ui.button(math.floor(w*.52),h-3,math.max(8,math.floor((w-5)/2)),"SETTINGS","settings",c.gray,1)
@@ -43,8 +48,11 @@ return function(crystal)
    else status="Playing melody..."; audio.sequence(notes,tempo,instrument(),"app"); status="Playback finished." end
   elseif a=="keys" then page="keys"
   elseif a=="settings" then page="settings"
-  elseif a=="masterup" or a=="masterdown" then
-   local s=audio.settings(); audio.configure({master=math.max(0,math.min(1,s.master+(a=="masterup" and .1 or -.1)))}); status="Volume updated."
+  elseif a=="masterup" or a=="masterdown" or a=="systemup" or a=="systemdown" or a=="appsup" or a=="appsdown" then
+   local s=audio.settings()
+   local key=a:match("^(%a+)") 
+   local direction=a:match("up$") and .1 or -.1
+   audio.configure({[key]=math.max(0,math.min(1,s[key]+direction))}); status="Volume updated."
   elseif type(a)=="string" and a:match("^note:") then
    local i=tonumber(a:sub(6)); local pitch=11+i
    audio.playNote(instrument(),pitch,.85,"app")
