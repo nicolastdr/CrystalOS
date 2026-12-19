@@ -43,14 +43,15 @@ local function runDistributed(task,limit)
  local maxValue=math.floor(tonumber(limit) or 0)
  if maxValue<2 then print("Use a limit of at least 2."); return end
  local chunks=math.min(#available,maxValue-1)
- local width=math.ceil((maxValue-1)/chunks)
+ local rangeStart=(task=="sum_range") and 1 or 2
+ local width=math.ceil((maxValue-rangeStart+1)/chunks)
  sequence=sequence+1
  local jobId=tostring(os.getComputerID()).."-"..tostring(sequence).."-"..tostring(math.floor(os.clock()*1000))
  local pending={}
  local total=0
  local started=os.clock()
  for i=1,chunks do
-  local first=2+(i-1)*width
+  local first=rangeStart+(i-1)*width
   local last=math.min(maxValue,first+width-1)
   if first<=last then
    local id=available[i]
