@@ -58,22 +58,28 @@ local function keyboard(prompt,default)
   local w,h=UI.frame("ON-SCREEN KEYBOARD","INPUT")
   UI.label(2,4,prompt,colors.cyan); UI.label(2,6,value,colors.white)
   local buttons={}; local rows={"1234567890","qwertyuiop","asdfghjkl","zxcvbnm"}
-  local compact=h<20; local y=compact and 7 or 8
-  for _,line in ipairs(rows) do
-   local count=#line; local gap=w>=26 and 1 or 0
+  -- Keyboard keys stay one character cell tall so rows never overlap on large displays.
+  local keyTop=8
+  local keyBottom=math.min(h-5,keyTop+#rows-1)
+  if keyBottom-keyTop+1<#rows then keyTop=math.max(7,h-9); keyBottom=keyTop+#rows-1 end
+  for row,line in ipairs(rows) do
+   local count=#line; local gap=w>=32 and 1 or 0
    local bw=math.max(1,math.floor((w-4-(count-1)*gap)/count))
-   local total=count*bw+(count-1)*gap; local x=math.max(2,math.floor((w-total)/2)+1)
+   local total=count*bw+(count-1)*gap
+   local x=math.max(2,math.floor((w-total)/2)+1)
    for i=1,count do
     local ch=line:sub(i,i); if shift and ch:match("%a") then ch=ch:upper() end
-    buttons[#buttons+1]=UI.button(x+(i-1)*(bw+gap),y,bw,ch,"key:"..ch,colors.blue,compact and 1 or 2)
+    buttons[#buttons+1]=UI.button(x+(i-1)*(bw+gap),keyTop+row-1,bw,ch,"key:"..ch,colors.blue,1)
    end
-   y=y+(compact and 1 or 3)
   end
-  local by=math.min(h-4,y+1)
-  buttons[#buttons+1]=UI.button(2,by,math.max(5,math.floor(w*.18)),"SHIFT","shift",colors.purple,1)
-  buttons[#buttons+1]=UI.button(math.max(2,math.floor(w*.22)),by,math.max(6,math.floor(w*.22)),"SPACE","space",colors.gray,1)
-  buttons[#buttons+1]=UI.button(math.max(2,math.floor(w*.47)),by,math.max(6,math.floor(w*.2)),"DELETE","backspace",colors.orange,1)
-  buttons[#buttons+1]=UI.button(math.max(2,w-10),h-2,9,"ENTER","enter",colors.green,1)
+  local by=math.min(h-3,keyBottom+2)
+  local shiftW=math.max(5,math.floor(w*.18))
+  local spaceW=math.max(6,math.floor(w*.22))
+  local deleteW=math.max(6,math.floor(w*.20))
+  buttons[#buttons+1]=UI.button(2,by,shiftW,"SHIFT","shift",colors.purple,1)
+  buttons[#buttons+1]=UI.button(math.max(2,math.floor((w-spaceW)/2)),by,spaceW,"SPACE","space",colors.gray,1)
+  buttons[#buttons+1]=UI.button(math.max(2,w-deleteW-1),by,deleteW,"DELETE","backspace",colors.orange,1)
+  buttons[#buttons+1]=UI.button(math.max(2,w-10),h-1,9,"ENTER","enter",colors.green,1)
   local a=UI.click(buttons)
   if a=="back" then return nil
   elseif a=="enter" then return value
