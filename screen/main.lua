@@ -1,4 +1,5 @@
-local UI=dofile("/CrystalOS/common/ui.lua")\nlocal Graphics=dofile("/CrystalOS/common/graphics.lua")
+local UI=dofile("/CrystalOS/common/ui.lua")
+local Graphics=dofile("/CrystalOS/common/graphics.lua")
 local Store=dofile("/CrystalOS/common/storage.lua")
 local Net=dofile("/CrystalOS/common/network.lua")
 local profile=Store.load("/CrystalOS/profile.dat",{role="screen",version="0.9.16"})
