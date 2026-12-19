@@ -102,6 +102,10 @@ function U.click(buttons)
    local e,a,b,c=os.pullEventRaw()
    local x,y
    if e=="mouse_click" or e=="monitor_touch" then x,y=b,c end
+   if x and y and Pixel and Pixel.active() then
+    x=math.floor(x/6)+1
+    y=math.floor(y/9)+1
+   end
    if x and y and y==1 and x>=rw-5 then return "back" end
    if x and y and U.hit({retry},x,y)=="reconnect" then return "reconnect" end
   else
