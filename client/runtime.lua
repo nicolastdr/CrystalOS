@@ -13,7 +13,7 @@ function R.run(source,id,UI,context)
    if action=="back" then error("__CRYSTAL_UNIVERSAL_BACK__",0) end
    return action
   end,
-  ask=function(...) return Utilities.new(UI,id).keyboard(...) end
+  ask=function(...) return utils.keyboard(...) end
  }}
  api.device={id=os.getComputerID(),name=context.name or os.getComputerLabel() or ("Computer "..os.getComputerID()),code=context.code}
  api.net={}
