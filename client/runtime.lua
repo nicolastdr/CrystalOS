@@ -3,7 +3,9 @@ local R={}
 function R.run(source,id,UI,context)
  if type(source)~="string" or #source>48000 then return false,"Invalid application package." end
  context=context or {}
- local Utilities=dofile("/CrystalOS/common/utilities.lua")\n local api={colors=colors,utils=Utilities.new(UI,id),ui={
+ local Utilities=dofile("/CrystalOS/common/utilities.lua")
+ local utils=Utilities.new(UI,id)
+ local api={colors=colors,utils=utils,ui={
   frame=function(...) return UI.frame(...) end,
   label=function(...) return UI.label(...) end,
   button=function(...) return UI.button(...) end,
