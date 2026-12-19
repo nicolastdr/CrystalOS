@@ -1,5 +1,7 @@
 local UI=dofile("/CrystalOS/common/ui.lua")
 local Graphics=dofile("/CrystalOS/common/graphics.lua")
+local GPU=dofile("/CrystalOS/screen/gpu.lua")
+local Scene3D=dofile("/CrystalOS/screen/scene3d.lua")
 local Store=dofile("/CrystalOS/common/storage.lua")
 local Net=dofile("/CrystalOS/common/network.lua")
 local profile=Store.load("/CrystalOS/profile.dat",{role="screen",version="0.9.17"})
@@ -8,7 +10,7 @@ UI.setVisualConfig(visual)
 local function saveVisual() Store.save("/CrystalOS/visual.dat",visual); UI.setVisualConfig(visual) end
 local state=Store.load("/CrystalOS/client.dat",{name=os.getComputerLabel() or ("Screen "..os.getComputerID()),serverId=nil,approved=false,credits=0,blocked=true})
 local localTerm=term.current()
-local monitorName,monitorTerm,modem
+local monitorName,monitorTerm,modem,gpuSession
 local lastStatus,lastHello=0,0
 local notifications={}
 local INSTALLED="/CrystalOS/installed_apps"
@@ -40,15 +42,22 @@ local function showWaiting()
  term.setCursorPos(2,11); term.setTextColor(colors.gray); write("Waiting for monitor...")
 end
 local function attachMonitor()
+ local session,gpuName,gpuError=GPU.attach()
+ if session then
+  gpuSession=session; monitorName=session.name; monitorTerm=session.terminal
+  term.redirect(monitorTerm); term.setBackgroundColor(colors.black); term.clear()
+  notify("GPU display connected",session.name.." ("..session.pixelWidth.." x "..session.pixelHeight.." px)")
+  return true
+ end
+ gpuSession=nil
  local name,mon,w,h=findMonitor()
- if not name then return false end
+ if not name then if gpuError then notify("GPU unavailable",gpuError) end; return false end
  monitorName=name; monitorTerm=mon; term.redirect(mon); mon.setTextScale(0.5)
  term.setBackgroundColor(colors.black); term.clear()
- notify("Display connected",name.." ("..w.." x "..h..")")
- return true
+ notify("Display connected",name.." ("..w.." x "..h..")"); return true
 end
 local function detachMonitor()
- term.redirect(localTerm); monitorName=nil; monitorTerm=nil; showWaiting()
+ term.redirect(localTerm); monitorName=nil; monitorTerm=nil; gpuSession=nil; showWaiting()
 end
 local function keyboard(prompt,default)
  local value=tostring(default or ""); local shift=false
@@ -471,7 +480,7 @@ local function runInstalled(id)
  if not ok then message("APP ERROR",{tostring(err)}) end
 end
 local function workspace()
- local apps={{"FILES","files",colors.blue},{"CALCULATOR","calc",colors.teal},{"NOTES","notes",colors.green},{"CLOCK","clock",colors.purple},{"SYSTEM INFO","info",colors.cyan},{"NETWORK","network",colors.orange},{"NOTIFICATIONS","alerts",colors.yellow},{"TASK MANAGER","tasks",colors.gray},{"SETTINGS","settings",colors.blue},{"APP STORE","store",colors.purple},{"MY APPS","myapps",colors.green}}
+ local apps={{"3D LAB","3d",colors.cyan},{"FILES","files",colors.blue},{"CALCULATOR","calc",colors.teal},{"NOTES","notes",colors.green},{"CLOCK","clock",colors.purple},{"SYSTEM INFO","info",colors.cyan},{"NETWORK","network",colors.orange},{"NOTIFICATIONS","alerts",colors.yellow},{"TASK MANAGER","tasks",colors.gray},{"SETTINGS","settings",colors.blue},{"APP STORE","store",colors.purple},{"MY APPS","myapps",colors.green}}
  local page=1
  while true do
   local w,h=UI.frame("CRYSTAL WORKSPACE","ALL TOOLS")
@@ -490,6 +499,7 @@ local function workspace()
   buttons[#buttons+1]=UI.button(math.max(2,w-12),h-2,10,"DESKTOP","back",colors.gray,1)
   local a=UI.click(buttons)
   if a=="back" then return elseif a=="prev" then page=math.max(1,page-1) elseif a=="next" then page=math.min(pages,page+1)
+  elseif a=="3d" then if gpuSession then Scene3D.run(gpuSession) else message("GPU NOT FOUND",{"Connect the Tom GPU to use 3D Lab."}) end
   elseif a=="files" then fileBrowser()
   elseif a=="calc" then calculator()
   elseif a=="notes" then notesApp()
@@ -565,5 +575,11 @@ local function desktop()
  end
 end
 
+local function gpuEventLoop()
+ while true do
+  if gpuSession then GPU.events(gpuSession) else os.pullEventRaw() end
+ end
+end
+
 showWaiting()
-parallel.waitForAny(desktop,netLoop)
+parallel.waitForAny(desktop,netLoop,gpuEventLoop)
