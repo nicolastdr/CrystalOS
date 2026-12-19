@@ -101,8 +101,15 @@ function U.click(buttons)
    U.flush()
    local e,a,b,c=os.pullEventRaw()
    local x,y
-   if e=="mouse_click" or e=="crystal_monitor_touch" then x,y=b,c end
-   -- CC:Tweaked monitor_touch coordinates are already 1-based terminal cells.
+   if e=="mouse_click" then x,y=b,c
+   elseif e=="crystal_monitor_touch" then
+    x,y=b,c
+    -- CC: Graphics reports touch positions in pixels; UI hitboxes use terminal cells.
+    if Pixel and Pixel.active() and type(x)=="number" and type(y)=="number" then
+     x=math.floor((x-1)/6)+1
+     y=math.floor((y-1)/9)+1
+    end
+   end
    if x and y and y==1 and x>=rw-5 then return "back" end
    if x and y and U.hit({retry},x,y)=="reconnect" then return "reconnect" end
   else
@@ -110,9 +117,16 @@ function U.click(buttons)
    local e,a,b,c=os.pullEventRaw()
    if e=="peripheral" or e=="peripheral_detach" or e=="monitor_resize" then return "display_event" end
    local x,y
-   if e=="mouse_click" or e=="crystal_monitor_touch" then x,y=b,c end
+   if e=="mouse_click" then x,y=b,c
+   elseif e=="crystal_monitor_touch" then
+    x,y=b,c
+    -- CC: Graphics touch positions are pixels; convert them to terminal cells.
+    if Pixel and Pixel.active() and type(x)=="number" and type(y)=="number" then
+     x=math.floor((x-1)/6)+1
+     y=math.floor((y-1)/9)+1
+    end
+   end
    if x and y then
-    -- CC:Tweaked mouse and monitor touch coordinates are already terminal cells.
     local tw=term.getSize()
     if y==1 and x>=tw-5 then return "back" end
     local action=U.hit(buttons,x,y); if action~=nil then return action end
