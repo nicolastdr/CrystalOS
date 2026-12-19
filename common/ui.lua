@@ -109,8 +109,14 @@ function U.click(buttons)
    local e,a,b,c=os.pullEvent()
    if e=="peripheral" or e=="peripheral_detach" or e=="monitor_resize" then return "display_event" end
    local x,y
-   if e=="mouse_click" then x,y=b,c elseif e=="monitor_touch" then x,y=b,c end
+   if e=="mouse_click" or e=="monitor_touch" then x,y=b,c end
    if x and y then
+    -- CC: Graphics reports monitor_touch (and graphics mouse input) in
+    -- zero-based physical pixels. UI hitboxes are still terminal cells.
+    if Pixel and Pixel.active() then
+     x=math.floor(x/6)+1
+     y=math.floor(y/9)+1
+    end
     local tw=term.getSize()
     if y==1 and x>=tw-5 then return "back" end
     local action=U.hit(buttons,x,y); if action~=nil then return action end
