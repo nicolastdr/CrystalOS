@@ -91,6 +91,7 @@ function U.click(buttons)
    U.label(2,9,"Waiting for server authorization...",colors.lightGray)
    local rw,rh=term.getSize()
    local retry=U.button(2,math.max(1,rh-3),math.min(18,rw-2),"RECONNECT","reconnect",colors.blue,2)
+   U.flush()
    local e,a,b,c=os.pullEventRaw()
    local x,y
    if e=="mouse_click" or e=="monitor_touch" then x,y=b,c end
