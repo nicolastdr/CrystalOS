@@ -101,16 +101,16 @@ function U.click(buttons)
    U.flush()
    local e,a,b,c=os.pullEventRaw()
    local x,y
-   if e=="mouse_click" or e=="monitor_touch" then x,y=b,c end
+   if e=="mouse_click" or e=="crystal_monitor_touch" then x,y=b,c end
    -- CC:Tweaked monitor_touch coordinates are already 1-based terminal cells.
    if x and y and y==1 and x>=rw-5 then return "back" end
    if x and y and U.hit({retry},x,y)=="reconnect" then return "reconnect" end
   else
    U.flush()
-   local e,a,b,c=os.pullEvent()
+   local e,a,b,c=os.pullEventRaw()
    if e=="peripheral" or e=="peripheral_detach" or e=="monitor_resize" then return "display_event" end
    local x,y
-   if e=="mouse_click" or e=="monitor_touch" then x,y=b,c end
+   if e=="mouse_click" or e=="crystal_monitor_touch" then x,y=b,c end
    if x and y then
     -- CC:Tweaked mouse and monitor touch coordinates are already terminal cells.
     local tw=term.getSize()
