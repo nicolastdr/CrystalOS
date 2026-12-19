@@ -24,8 +24,10 @@ function U.frame(title,subtitle)
  term.setBackgroundColor(colors.black); term.clear()
  fill(1,1,w,3,colors.gray)
  term.setCursorPos(2,1); term.setTextColor(colors.cyan); write("CRYSTAL")
- term.setCursorPos(2,2); term.setTextColor(colors.white); write(fit(title,w-4))
- if subtitle and w>#subtitle+5 then term.setCursorPos(w-#subtitle-1,2); write(subtitle) end
+ term.setCursorPos(2,2); term.setTextColor(colors.white); write(fit(title,w-8))
+ if subtitle and w>#subtitle+8 then term.setCursorPos(w-#subtitle-5,2); write(subtitle) end
+ -- Universal back control: present on every shared UI screen, including custom apps.
+ U.button(w-5,1,4,"X","back",colors.red,1)
  term.setTextColor(colors.white); term.setBackgroundColor(colors.black)
  return w,h
 end
@@ -66,13 +68,18 @@ function U.click(buttons)
    local e,a,b,c=os.pullEventRaw()
    local x,y
    if e=="mouse_click" or e=="monitor_touch" then x,y=b,c end
+   if x and y and y==1 and x>=rw-5 then return "back" end
    if x and y and U.hit({retry},x,y)=="reconnect" then return "reconnect" end
   else
    local e,a,b,c=os.pullEvent()
    if e=="peripheral" or e=="peripheral_detach" or e=="monitor_resize" then return "display_event" end
    local x,y
    if e=="mouse_click" then x,y=b,c elseif e=="monitor_touch" then x,y=b,c end
-   if x and y then local action=U.hit(buttons,x,y); if action~=nil then return action end end
+   if x and y then
+    local tw=term.getSize()
+    if y==1 and x>=tw-5 then return "back" end
+    local action=U.hit(buttons,x,y); if action~=nil then return action end
+   end
   end
  end
 end
