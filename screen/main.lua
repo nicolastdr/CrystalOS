@@ -567,13 +567,13 @@ local function desktop()
    end
    if ultra and h>=34 then
     Graphics.hline(px+2,26,pw-4,colors.blue)
-    Graphics.text(px+2,28,"LIVE SYSTEM ACTIVITY",colors.cyan,colors.gray,pw-4)
+    Graphics.text(px+2,27,"LIVE SYSTEM ACTIVITY",colors.cyan,colors.gray,pw-4)
     local bars=math.min(12,pw-6)
     for i=1,bars do
      local bh=1+((i*7+math.floor(os.clock()*3))%4)
-     Graphics.rect(px+2+i,32-bh,1,bh,({colors.cyan,colors.blue,colors.purple,colors.lime})[(i%4)+1])
+     Graphics.rect(px+2+i,h-2-bh,1,bh,({colors.cyan,colors.blue,colors.purple,colors.lime})[(i%4)+1])
     end
-    Graphics.text(px+2,33,"UPTIME "..string.format("%.0f",os.clock()).."s",colors.lightGray,colors.gray,pw-4)
+    Graphics.text(px+2,h-1,"UPTIME "..string.format("%.0f",os.clock()).."s",colors.lightGray,colors.gray,pw-4)
    end
   else
    buttons={
