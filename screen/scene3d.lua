@@ -20,7 +20,7 @@ function Scene.run(s)
   gpu.drawText(14,48,tostring(err),0xFFFFFFFF,0xFF080D18,1,0); gpu.sync()
   while true do
    local e,a,b,c=os.pullEventRaw()
-   if e=="monitor_touch" and a==s.name and b>=math.floor(sx/6)-5 and c<=2 then return end
+   if e=="monitor_touch" and a==s.name and b>=s.width-5 and c<=3 then return end
    if e=="key" and a==keys.q then return end
   end
  end
@@ -41,7 +41,7 @@ function Scene.run(s)
   while true do
    local e,a,b,c=os.pullEventRaw()
    if e=="timer" and a==timer then break end
-   if e=="monitor_touch" and a==s.name and b>=sx-90 and c<=32 then running=false; break end
+   if e=="monitor_touch" and a==s.name and b>=s.width-15 and c<=4 then running=false; break end
    if e=="key" and a==keys.q then running=false; break end
    if e=="screen_gpu_detached" then running=false; break end
   end
