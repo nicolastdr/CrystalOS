@@ -1,7 +1,10 @@
 local UI=dofile("/CrystalOS/common/ui.lua")
 local Store=dofile("/CrystalOS/common/storage.lua")
 local Net=dofile("/CrystalOS/common/network.lua")
-local profile=Store.load("/CrystalOS/profile.dat",{role="screen",version="0.9.13"})
+local profile=Store.load("/CrystalOS/profile.dat",{role="screen",version="0.9.15"})
+local visual=Store.load("/CrystalOS/visual.dat",{enabled=true,animation="intense",theme="hybrid",density="comfortable",windowMode="hybrid"})
+UI.setVisualConfig(visual)
+local function saveVisual() Store.save("/CrystalOS/visual.dat",visual); UI.setVisualConfig(visual) end
 local state=Store.load("/CrystalOS/client.dat",{name=os.getComputerLabel() or ("Screen "..os.getComputerID()),serverId=nil,approved=false,credits=0,blocked=true})
 local localTerm=term.current()
 local monitorName,monitorTerm,modem
@@ -331,12 +334,35 @@ end
 local function settings()
  while true do
   local w,h=UI.frame("SETTINGS","SCREEN MODE")
-  UI.label(2,4,"Computer: "..state.name)
-  UI.label(2,5,"Monitor: "..tostring(monitorName))
-  UI.label(2,6,"Resolution: "..w.." x "..h)
-  UI.label(2,7,"Access: "..(accessOK() and "AUTHORIZED" or "LOCKED"))
-  local a=UI.click({UI.button(2,9,math.min(24,w-3),"CHANGE NAME","name",colors.blue,1),UI.button(2,11,math.min(24,w-3),"RECONNECT SERVER","reconnect",colors.teal,1),UI.button(2,h-2,12,"BACK","back",colors.gray,1)})
+  UI.label(2,4,"DEVICE",colors.cyan)
+  UI.label(2,5,"Computer: "..state.name)
+  UI.label(2,6,"Monitor: "..tostring(monitorName))
+  UI.label(2,7,"Resolution: "..w.." x "..h)
+  UI.label(2,8,"Access: "..(accessOK() and "AUTHORIZED" or "LOCKED"))
+  UI.label(2,10,"VISUAL EXPERIENCE",colors.cyan)
+  UI.label(2,11,"Advanced visuals are exclusive to Screen Mode.",colors.lightGray)
+  UI.label(2,12,"Animations: "..tostring(visual.animation):upper(),colors.white)
+  UI.label(2,13,"Theme: "..tostring(visual.theme):upper(),colors.white)
+  UI.label(2,14,"Density: "..tostring(visual.density):upper(),colors.white)
+  UI.label(2,15,"Windows: "..tostring(visual.windowMode):upper(),colors.white)
+  local buttons={
+   UI.button(2,math.max(17,h-7),math.min(19,w-3),"ANIMATION","animation",colors.purple,1),
+   UI.button(22,math.max(17,h-7),math.min(16,w-23),"THEME","theme",colors.teal,1),
+   UI.button(2,math.max(19,h-5),math.min(19,w-3),"DENSITY","density",colors.blue,1),
+   UI.button(22,math.max(19,h-5),math.min(16,w-23),"WINDOW MODE","windows",colors.orange,1),
+   UI.button(2,h-2,math.min(18,w-3),"CHANGE NAME","name",colors.blue,1),
+   UI.button(math.max(21,w-22),h-2,math.min(20,w-23),"RECONNECT","reconnect",colors.teal,1)
+  }
+  local a=UI.click(buttons)
   if a=="back" then return
+  elseif a=="animation" then
+   local v={off="subtle",subtle="normal",normal="intense",intense="off"}; visual.animation=v[visual.animation] or "intense"; visual.enabled=visual.animation~="off"; saveVisual()
+  elseif a=="theme" then
+   local v={hybrid="industrial",industrial="violet",violet="emerald",emerald="hybrid"}; visual.theme=v[visual.theme] or "hybrid"; saveVisual()
+  elseif a=="density" then
+   local v={comfortable="compact",compact="spacious",spacious="comfortable"}; visual.density=v[visual.density] or "comfortable"; saveVisual()
+  elseif a=="windows" then
+   local v={hybrid="fullscreen",fullscreen="windowed",windowed="hybrid"}; visual.windowMode=v[visual.windowMode] or "hybrid"; saveVisual()
   elseif a=="name" then local name=keyboard("Computer name",state.name); if name and name~="" then state.name=name; save(); sendHello() end
   elseif a=="reconnect" then state.serverId=nil; state.approved=false; state.blocked=true; lastStatus=0; modem=Net.open(); sendHello() end
  end
