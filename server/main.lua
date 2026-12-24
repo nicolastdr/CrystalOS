@@ -13,6 +13,9 @@ local save,find
 db.ownerMessages=db.ownerMessages or {}
 db.groups=db.groups or {}
 db.codes=db.codes or {}; db.nextMessageId=tonumber(db.nextMessageId) or 0
+db.economy=type(db.economy)=="table" and db.economy or {listings={},transactions={},vault=0,nextListing=0}
+db.economy.listings=db.economy.listings or {}; db.economy.transactions=db.economy.transactions or {}; db.economy.vault=tonumber(db.economy.vault) or 0; db.economy.nextListing=tonumber(db.economy.nextListing) or 0
+for _,device in ipairs(db.devices) do device.wallet=tonumber(device.wallet) or 0 end
 
 -- ComputerCraft's serializer cannot safely serialize shared table references.
 -- Copy persisted chat messages so each device owns an independent message tree.
@@ -119,7 +122,7 @@ local function ensureCode(d)
  return nil
 end
 local function sendStatus(d)
- if modem then Net.send(d.id,"status",{approved=d.approved==true,credits=d.credits or 0,blocked=not d.approved or (d.credits or 0)<=0,code=ensureCode(d)}) end
+ if modem then Net.send(d.id,"status",{approved=d.approved==true,credits=d.credits or 0,wallet=tonumber(d.wallet) or 0,blocked=not d.approved or (d.credits or 0)<=0,code=ensureCode(d)}) end
 end
 local function findCode(code)
  local id=db.codes[tostring(code or "")]; return id and find(id) or nil
@@ -160,6 +163,57 @@ local function relayChat(sender,data)
  end
  return true,packet.mid
 end
+local function economyLog(kind,from,to,amount,note)
+ db.economy.transactions[#db.economy.transactions+1]={kind=kind,from=from,to=to,amount=amount,note=tostring(note or ""):sub(1,80),stamp=os.epoch("utc")}
+ while #db.economy.transactions>300 do table.remove(db.economy.transactions,1) end
+end
+local function marketReply(id,ok,message,extra)
+ local payload={ok=ok==true,message=tostring(message or "")}
+ if type(extra)=="table" then for k,v in pairs(extra) do payload[k]=v end end
+ Net.send(id,"market_reply",payload)
+end
+local function marketListings()
+ local out={}
+ for _,v in ipairs(db.economy.listings) do if v.active~=false and (tonumber(v.stock) or 0)>0 then
+  out[#out+1]={id=v.id,title=v.title,description=v.description,price=v.price,stock=v.stock,seller=v.sellerName,sellerId=v.seller}
+ end end
+ table.sort(out,function(a,b) return a.id>b.id end)
+ return out
+end
+local function marketRequest(id,kind,data)
+ local buyer=find(id)
+ if not buyer or not buyer.approved or (tonumber(buyer.credits) or 0)<=0 then marketReply(id,false,"Computer is not authorized."); return end
+ buyer.wallet=tonumber(buyer.wallet) or 0
+ if kind=="market_sync" then
+  marketReply(id,true,"Market updated.",{wallet=buyer.wallet,listings=marketListings(),name=buyer.name})
+ elseif kind=="market_create" then
+  local title=tostring(data.title or ""):gsub("[%c]"," "):sub(1,32)
+  local desc=tostring(data.description or ""):gsub("[%c]"," "):sub(1,90)
+  local price=tonumber(data.price); local stock=math.floor(tonumber(data.stock) or 0)
+  if title=="" or not price or price<=0 or price>100000000 or stock<1 or stock>999 then marketReply(id,false,"Enter a title, price above zero and stock from 1 to 999."); return end
+  db.economy.nextListing=db.economy.nextListing+1
+  db.economy.listings[#db.economy.listings+1]={id=db.economy.nextListing,seller=id,sellerName=buyer.name,title=title,description=desc,price=price,stock=stock,active=true,stamp=os.epoch("utc")}
+  save(); marketReply(id,true,"Your listing is now published.",{wallet=buyer.wallet,listings=marketListings()})
+ elseif kind=="market_remove" then
+  local target=tonumber(data.id); local found
+  for _,v in ipairs(db.economy.listings) do if v.id==target and v.seller==id then found=v end end
+  if not found then marketReply(id,false,"Your listing was not found."); return end
+  found.active=false; save(); marketReply(id,true,"Listing removed.",{wallet=buyer.wallet,listings=marketListings()})
+ elseif kind=="market_buy" then
+  local target=tonumber(data.id); local listing
+  for _,v in ipairs(db.economy.listings) do if v.id==target and v.active~=false then listing=v end end
+  if not listing or (tonumber(listing.stock) or 0)<1 then marketReply(id,false,"This product is no longer available."); return end
+  if listing.seller==id then marketReply(id,false,"You cannot buy your own product."); return end
+  local seller=find(listing.seller); local price=tonumber(listing.price) or 0
+  if not seller then marketReply(id,false,"Seller account no longer exists."); return end
+  if buyer.wallet<price then marketReply(id,false,"Insufficient balance. Your wallet has "..buyer.wallet.."."); return end
+  buyer.wallet=buyer.wallet-price; seller.wallet=(tonumber(seller.wallet) or 0)+price
+  listing.stock=listing.stock-1; if listing.stock<=0 then listing.active=false end
+  economyLog("purchase",buyer.name,seller.name,price,"Product: "..listing.title)
+  save(); sendStatus(buyer); sendStatus(seller)
+  marketReply(id,true,"Purchase paid. Contact the seller in game to receive the item.",{wallet=buyer.wallet,listings=marketListings()})
+ end
+end
 local function network(id,kind,data)
  if not modem or not id or type(kind)~="string" then return end
  data=type(data)=="table" and data or {}
@@ -182,6 +236,7 @@ local function network(id,kind,data)
   ChatService.handle(id,kind,data,context)
   return
  end
+ if kind:match("^market_") then marketRequest(id,kind,data); return end
  if kind=="hello" then
   local d=find(id)
   if not d then
@@ -293,6 +348,29 @@ local function draw()
   buttons[#buttons+1]=UI.button(16,h-3,12,"NEXT","next",colors.gray)
   buttons[#buttons+1]=UI.button(math.max(2,w-13),h-3,12,"APP STORE","apps",colors.purple)
   buttons[#buttons+1]=UI.button(30,h-3,12,"MESSAGES","messages",colors.teal)
+  buttons[#buttons+1]=UI.button(44,h-3,12,"ECONOMY","economy",colors.green)
+ elseif screen=="economy" then
+  UI.label(2,4,"PLAYER WALLETS / SERVER TREASURY",colors.cyan)
+  UI.label(2,5,"VAULT RECORD: "..string.format("%.2f",db.economy.vault),colors.yellow)
+  local per=math.max(1,math.min(5,math.floor((h-10)/2))); local start=(page-1)*per+1
+  for i=start,math.min(#db.devices,start+per-1) do local d=db.devices[i]; local y=7+(i-start)*2
+   UI.label(2,y,d.name.."  #"..d.id.."  $"..string.format("%.2f",tonumber(d.wallet) or 0),colors.white)
+   buttons[#buttons+1]=UI.button(math.max(2,w-14),y,12,"MANAGE","wallet:"..d.id,colors.blue,1)
+  end
+  buttons[#buttons+1]=UI.button(2,h-3,10,"PREV","prev",colors.gray,1)
+  buttons[#buttons+1]=UI.button(14,h-3,10,"NEXT","next",colors.gray,1)
+  buttons[#buttons+1]=UI.button(math.max(2,w-13),h-3,12,"BACK","back",colors.gray,1)
+ elseif screen=="walletplayer" then
+  local d=selectedDevice()
+  if not d then screen="economy"; return draw() end
+  UI.label(2,4,d.name.."  /  ID "..d.id,colors.cyan)
+  UI.label(2,6,"WALLET: $"..string.format("%.2f",tonumber(d.wallet) or 0),colors.yellow)
+  UI.label(2,8,"Cash deposits must be physically secured in the vault first.",colors.lightGray)
+  buttons[#buttons+1]=UI.button(2,10,20,"DEPOSIT CASH","cashin",colors.green,2)
+  buttons[#buttons+1]=UI.button(24,10,20,"GRANT MONEY","grant",colors.blue,2)
+  buttons[#buttons+1]=UI.button(2,13,20,"REMOVE MONEY","take",colors.red,2)
+  buttons[#buttons+1]=UI.button(24,13,20,"SET BALANCE","walletset",colors.orange,2)
+  buttons[#buttons+1]=UI.button(2,h-3,14,"BACK","back",colors.gray,2)
  elseif screen=="messages" then
   UI.label(2,4,"CLIENT REQUESTS",colors.cyan)
   local msgs=db.ownerMessages or {}
@@ -357,10 +435,12 @@ while true do
   if action=="prev" then page=math.max(1,page-1)
   elseif action=="next" then page=page+1
   elseif action=="save" then save()
-  elseif action=="back" then screen=screen=="billing" and "device" or "home"
+  elseif action=="back" then screen=(screen=="billing" and "device") or (screen=="walletplayer" and "economy") or "home"
   elseif action=="billing" then screen="billing"
   elseif action=="apps" then screen="apps"
   elseif action=="messages" then screen="messages"
+  elseif action=="economy" then screen="economy"; page=1
+  elseif type(action)=="string" and action:match("^wallet:") then selected=tonumber(action:sub(8)); screen="walletplayer"
   elseif action=="clearmessages" then db.ownerMessages={}; save()
   elseif type(action)=="string" and action:match("^reply:") then
    local i=tonumber(action:sub(7)); local m=db.ownerMessages[i]
@@ -387,6 +467,22 @@ while true do
       end
      else UI.frame("INSERT A DISK","NO DISK DRIVE FOUND") end
      sleep(1)
+    end
+   end
+  elseif action=="cashin" or action=="grant" or action=="take" or action=="walletset" then
+   local d=selectedDevice()
+   if d then
+    local amount=tonumber(UI.ask("Amount",10))
+    if amount and amount>0 and amount<=100000000 then
+     d.wallet=tonumber(d.wallet) or 0
+     if action=="cashin" then
+      if amount>100000000-db.economy.vault then amount=100000000-db.economy.vault end
+      db.economy.vault=db.economy.vault+amount; d.wallet=d.wallet+amount
+      economyLog("cash deposit",d.name,"VAULT",amount,"Physical cash received and secured")
+     elseif action=="grant" then d.wallet=d.wallet+amount; economyLog("grant","SERVER",d.name,amount,"Administrator grant")
+     elseif action=="take" then amount=math.min(amount,d.wallet); d.wallet=d.wallet-amount; economyLog("debit",d.name,"SERVER",amount,"Administrator removal")
+     else d.wallet=amount; economyLog("balance set","SERVER",d.name,amount,"Administrator set balance") end
+     sendStatus(d); save()
     end
    end
   elseif action=="toggle" then local d=selectedDevice(); if d then d.approved=not d.approved; d.denied=false; if d.approved and (tonumber(d.credits) or 0)<=0 then d.credits=tonumber(db.billing.planCredits) or 100 end; sendStatus(d); save() end
