@@ -513,7 +513,7 @@ local function workspace()
   elseif a=="settings" then settings()
   elseif a=="store" then appStore()
   elseif a=="market" and accessOK() then Market.run(UI,Net,state,keyboard)
-  elseif a=="social" and accessOK() then Social.run(UI,Net,state,false)
+  elseif a=="social" and accessOK() then Social.run(UI,Net,state,false,"screen_net_message")
   elseif a=="myapps" then
    local list=installedApps(); local ap=1
    while true do
