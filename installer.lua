@@ -1,5 +1,5 @@
--- Crystal OS installer and updater 0.9.35
-local VERSION="0.9.35"
+-- Crystal OS installer and updater 0.9.36
+local VERSION="0.9.36"
 local BASE="https://raw.githubusercontent.com/nicolastdr/CrystalOS/main/"
 local ROOT="/CrystalOS"
 local args={...}
