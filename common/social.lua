@@ -2,10 +2,11 @@
 local S={}
 local presets={"sun","heart","star","smile","planet","cat","flower","coffee"}
 local function ask(UI,p,d) return UI.ask(p,d or "") end
-local function wait(Net,state,eventName)
+local function wait(Net,state,eventName,request)
+ request=request or {}
  eventName=eventName or "crystal_app_message"
  if not state.serverId then return nil,"No server connection." end
- Net.send(state.serverId,"social_sync",{})
+ Net.send(state.serverId,"social_sync",request)
  local timer=os.startTimer(6)
  while true do
   local e,a,b=os.pullEventRaw()
@@ -122,71 +123,85 @@ local function wrapText(value,width)
  return lines
 end
 local function feed(UI,Net,state,eventName)
- local r,err=wait(Net,state,eventName)
- if not r or not r.ok then note(UI,"FEED UNAVAILABLE",err or (r and r.message)); return end
- local posts=state.socialPosts or {}
- local index=1
+ local posts={}
+ local hasMore=true
+ local offset=0
+ local scroll=1
+ local function fetchMore()
+  local r,err=wait(Net,state,eventName,{offset=offset,limit=25})
+  if not r or not r.ok then return nil,err or (r and r.message) end
+  for _,p in ipairs(r.posts or {}) do posts[#posts+1]=p end
+  offset=offset+#(r.posts or {})
+  hasMore=r.hasMore==true
+  return true
+ end
+ local ok,err=fetchMore()
+ if not ok then note(UI,"FEED UNAVAILABLE",err); return end
+ local function makeRows()
+  local rows={}
+  for _,p in ipairs(posts) do
+   rows[#rows+1]={kind="header",text=tostring(p.author or "Player").."  #"..tostring(p.id),post=p}
+   if p.image or p.drawing then
+    for n=1,6 do rows[#rows+1]={kind="image",post=p,row=n} end
+   end
+   local lines=wrapText(p.text or "",math.max(8,term.getSize()-3))
+   for _,line in ipairs(lines) do rows[#rows+1]={kind="text",text=line,post=p} end
+   rows[#rows+1]={kind="meta",text="Likes: "..tostring(p.likes or 0),post=p}
+   rows[#rows+1]={kind="space",text=""}
+  end
+  return rows
+ end
  while true do
-  local p=posts[index]
-  if not p then
-   local w,h=UI.frame("SOCIAL FEED","COMMUNITY")
-   UI.label(2,6,"No posts yet. Be the first to publish!",colors.lightGray)
-   if UI.click({UI.button(math.max(2,w-12),h-2,10,"BACK","back",colors.gray,1)})=="back" then return end
-  else
-   local textPage=1
-   local finished=false
-   while not finished do
-    -- Redraw the whole screen on every step so previous text cannot remain underneath.
-    local w,h=UI.frame("SOCIAL FEED","POST "..index.."/"..math.max(1,#posts))
-    -- Clear the complete content area before drawing this text segment.
-    term.setBackgroundColor(colors.black)
-    for yy=3,h do term.setCursorPos(1,yy); write(string.rep(" ",w)) end
-    UI.label(2,4,tostring(p.author or "Player").."  #"..tostring(p.id),colors.cyan)
-    local textY=5
-    if p.image or p.drawing then preview(p.image,p.drawing,2,5); textY=12 end
-    local room=math.max(1,h-textY-6)
-    local lines=wrapText(p.text or "",math.max(8,w-3))
-    local pages=math.max(1,math.ceil(#lines/room))
-    local first=(textPage-1)*room+1
-    for j=1,room do
-     local line=lines[first+j-1]
-     if line then UI.label(2,textY+j-1,line,colors.white) end
-    end
-    UI.label(2,h-4,"Likes: "..tostring(p.likes or 0),colors.lightGray)
-    local controls={
-     UI.button(2,h-2,math.max(16,w-4),textPage<pages and "CONTINUE DOWN" or (index<#posts and "NEXT POST" or "END OF POST"),"continue",colors.blue,2),
-     UI.button(math.max(2,w-12),h-5,10,"BACK","back",colors.gray,1),
-     UI.button(2,h-5,10,p.liked and "UNLIKE" or "LIKE","like:"..p.id,colors.green,1)
-    }
-    if tonumber(p.authorId)==os.getComputerID() then controls[#controls+1]=UI.button(14,h-5,10,"DELETE","delete:"..p.id,colors.red,1) end
-    local a=UI.click(controls)
-    if a=="back" then return
-    elseif a=="continue" then
-     if textPage<pages then
-      textPage=textPage+1
-     elseif index<#posts then
-      index=index+1
-      finished=true
-     else
-      return
+  local rows=makeRows()
+  local w,h=UI.frame("SOCIAL FEED","COMMUNITY")
+  local viewTop=4
+  local viewBottom=h-4
+  local viewHeight=math.max(1,viewBottom-viewTop+1)
+  if #rows==0 then UI.label(2,6,"No posts yet. Be the first to publish!",colors.lightGray) end
+  if scroll>#rows and hasMore then
+   local ok2=fetchMore()
+   if ok2 then rows=makeRows() end
+  end
+  for n=0,viewHeight-1 do
+   local item=rows[scroll+n]
+   if item then
+    local y=viewTop+n
+    if item.kind=="header" then UI.label(2,y,item.text,colors.cyan)
+    elseif item.kind=="text" then UI.label(2,y,item.text,colors.white)
+    elseif item.kind=="meta" then UI.label(2,y,item.text,colors.lightGray)
+    elseif item.kind=="image" then
+     local data=item.post.drawing or art[item.post.image]
+     if type(data)=="string" and #data>=48 then
+      term.setCursorPos(2,y)
+      for col=1,8 do
+       local digit=data:sub((item.row-1)*8+col,(item.row-1)*8+col)
+       local ncol=tonumber(digit,16) or 0
+       term.setBackgroundColor(palette[ncol+1] or colors.black); write(" ")
+      end
+      term.setBackgroundColor(colors.black); term.setTextColor(colors.white)
      end
-    elseif type(a)=="string" and a:sub(1,5)=="like:" then
-     local rr=send(Net,state,"social_like",{id=tonumber(a:sub(6))},eventName)
-     if rr and rr.posts then posts=rr.posts end
-     p=posts[index] or p
-    elseif type(a)=="string" and a:sub(1,7)=="delete:" then
-     local rr=send(Net,state,"social_delete",{id=tonumber(a:sub(8))},eventName)
-     if rr and rr.posts then posts=rr.posts end
-     index=math.min(index,#posts)
-     finished=true
     end
    end
   end
-  if index>#posts then
-   local w,h=UI.frame("SOCIAL FEED","COMMUNITY")
-   UI.label(2,6,"You have reached the end of the feed.",colors.lightGray)
-   if UI.click({UI.button(math.max(2,w-12),h-2,10,"BACK","back",colors.gray,1)})=="back" then return end
-   return
+  local controls={
+   UI.button(math.max(2,w-9),h-3,4,"^","up",colors.gray,1),
+   UI.button(math.max(2,w-9),h-2,4,"v","down",colors.blue,1),
+   UI.button(2,h-2,10,"BACK","back",colors.gray,1)
+  }
+  local a=UI.click(controls)
+  if a=="back" then return
+  elseif a=="up" then scroll=math.max(1,scroll-1)
+  elseif a=="down" then
+   if scroll+viewHeight<=#rows then scroll=scroll+1
+   elseif hasMore then
+    local oldCount=#rows
+    local ok2,err2=fetchMore()
+    if not ok2 then note(UI,"FEED UPDATE FAILED",err2); return end
+    rows=makeRows()
+    if #rows>oldCount then scroll=scroll+1 end
+   else
+    scroll=math.max(1,#rows-viewHeight+1)
+   end
   end
  end
 end
