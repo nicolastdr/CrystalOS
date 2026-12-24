@@ -1,4 +1,4 @@
-# Crystal OS 0.9.35
+# Crystal OS 0.9.36
 
 CC:Tweaked operating system with a server-authoritative virtual economy and player marketplace.
 
@@ -17,6 +17,7 @@ Choose CLIENT, SERVER, MOBILE, or SCREEN MODE.
 - The server stores every player's wallet balance in its private server database.
 - Only the server administrator can grant, remove, or set player balances.
 - Physical cash deposits are entered by the administrator only after receiving the cash and securing it in a reserved, locked chest.
+- Cash withdrawals reduce both the player's wallet and the recorded physical vault reserve.
 - The server records the deposit in its vault ledger and credits the selected player's wallet.
 - The virtual wallet is independent of Lightman's Currency and does not require its ATM, Trading Terminal, or ComputerCraft integration.
 
