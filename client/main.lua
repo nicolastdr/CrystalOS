@@ -9,7 +9,8 @@ state.turtles=nil
 state.name=tostring(state.name or ("Computer "..os.getComputerID()))
 state.credits=tonumber(state.credits) or 0
 local modem=Net.open()
-local Runtime=dofile("/CrystalOS/client/runtime.lua")\nlocal Market=dofile("/CrystalOS/client/market.lua")
+local Runtime=dofile("/CrystalOS/client/runtime.lua")
+local Market=dofile("/CrystalOS/client/market.lua")
 local INSTALLED="/CrystalOS/installed_apps"
 fs.makeDir(INSTALLED)
 state.homeApps=state.homeApps or {}
