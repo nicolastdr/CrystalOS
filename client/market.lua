@@ -95,7 +95,10 @@ local function showTrades(UI,trader,editable)
  if #offers==0 then wait(UI,"TRADES UNAVAILABLE",{"The terminal found this trader, but its item offers could not be read.","Check that the computer has permission to access this machine."}); return end
  local page=1
  while true do
-  local traderName="Network trader"\n  local nameOK,nameValue=call(trader,"getName")\n  if nameOK then traderName=tostring(nameValue) end\n  local w,h=UI.frame("SHOP OFFERS",traderName)
+  local traderName="Network trader"
+  local nameOK,nameValue=call(trader,"getName")
+  if nameOK then traderName=tostring(nameValue) end
+  local w,h=UI.frame("SHOP OFFERS",traderName)
   local per=math.max(1,math.min(4,math.floor((h-9)/3)))
   local pages=math.max(1,math.ceil(#offers/per)); page=math.max(1,math.min(page,pages))
   local buttons={}
@@ -121,7 +124,10 @@ local function showTrades(UI,trader,editable)
      local price=UI.ask("Lightman's Currency price","coin;1-lightmanscurrency:coin_copper")
      if amount and amount>=1 and amount<=64 and price and price~="" then
       local a1,r1=call(v.trade,"setItem",1,itemId,math.floor(amount))
-      local dirOK,currentDir=call(v.trade,"getDirection")\n      local a2,r2=true,true\n      if not dirOK or tostring(currentDir)~="SALE" then a2,r2=call(v.trade,"setDirection","SALE") end\n      local a3,r3=call(v.trade,"setPrice",price)
+      local dirOK,currentDir=call(v.trade,"getDirection")
+      local a2,r2=true,true
+      if not dirOK or tostring(currentDir)~="SALE" then a2,r2=call(v.trade,"setDirection","SALE") end
+      local a3,r3=call(v.trade,"setPrice",price)
       if a1 and r1==true and a2 and r2==true and a3 and r3==true then
        wait(UI,"OFFER UPDATED",{"The Lightman's Currency trade was updated.","Item: "..itemId,"Amount: "..math.floor(amount),"Price: "..price,"The machine still controls the actual purchase and stock."})
       else
