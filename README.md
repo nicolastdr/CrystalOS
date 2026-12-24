@@ -1,6 +1,6 @@
-# Crystal OS 0.9.34
+# Crystal OS 0.9.35
 
-Button-driven CC:Tweaked operating environment with server-hosted Lua apps and Lightman's Currency integration.
+CC:Tweaked operating system with a server-authoritative virtual economy and player marketplace.
 
 ## Install
 
@@ -10,17 +10,27 @@ Enable HTTP in CC:Tweaked, then run:
 wget run https://raw.githubusercontent.com/nicolastdr/CrystalOS/main/installer.lua
 ```
 
-Choose CLIENT, SERVER, BANK, MOBILE, or SCREEN MODE.
+Choose CLIENT, SERVER, MOBILE, or SCREEN MODE.
 
-Detailed Minecraft mod and client installation instructions: [docs/ECONOMY_INSTALL.md](docs/ECONOMY_INSTALL.md).
+## Crystal Economy
 
-## Economy
+- The server stores every player's wallet balance in its private server database.
+- Only the server administrator can grant, remove, or set player balances.
+- Physical cash deposits are entered by the administrator only after receiving the cash and securing it in a reserved, locked chest.
+- The server records the deposit in its vault ledger and credits the selected player's wallet.
+- The virtual wallet is independent of Lightman's Currency and does not require its ATM, Trading Terminal, or ComputerCraft integration.
 
-- Crystal Market discovers real Lightman's Currency network traders through the `lc_terminal` ComputerCraft peripheral.
-- Market can inspect offers and edit existing item-trade slots when the computer has permission.
-- Crystal Bank reads account names and balances from the `lc_atm` peripheral.
-- The Lightman's Currency mod remains authoritative for money and actual purchases.
-- Deposits and withdrawals still use Lightman's Currency's ATM interface; the documented CC ATM peripheral does not expose direct deposit/withdraw calls.
+## Crystal Market
+
+- Players can publish products with a title, description, price, and quantity.
+- Buyers pay from their server wallet.
+- Payment is transferred to the seller's wallet by the server.
+- The seller and buyer arrange physical item delivery in Minecraft; the Market records the payment and stock, but does not move Minecraft items automatically.
+- Players can remove their own listings.
+
+## Server administration
+
+Open ECONOMY on the SERVER computer to manage wallets. Cash deposit should only be used after the administrator has physically secured the corresponding money in the private vault chest. GRANT MONEY is for server-issued virtual funds and does not increase the physical vault record.
 
 ## App Store
 
@@ -28,6 +38,6 @@ Detailed Minecraft mod and client installation instructions: [docs/ECONOMY_INSTA
 - Authorized clients can browse the server catalog and install apps using their special app disks.
 - Installed apps are stored in `/CrystalOS/installed_apps`.
 
-## Notes
+## Data
 
-This release is an initial economy integration. Test the Market with a non-critical trader and a backup world first. The exact methods available depend on the installed Lightman's Currency version and the permissions granted to the connected computer.
+Wallets, listings, transaction history, and vault records are saved in `/CrystalOS/server.dat` on the server computer. Client computers cannot directly edit this database.
