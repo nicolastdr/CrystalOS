@@ -35,6 +35,7 @@ local function applyStatus(id,data)
  state.code=data.code or state.code
  state.approved=data.approved==true
  state.credits=tonumber(data.credits) or 0
+ state.wallet=tonumber(data.wallet) or tonumber(state.wallet) or 0
  state.blocked=data.blocked==true or not state.approved or state.credits<=0
  lastStatus=os.clock()
  save()
@@ -47,7 +48,7 @@ local function watchdog()
    local id,msg=a,b
    if type(msg)=="table" and msg.channel==Net.channel then
     if msg.kind=="status" and type(msg.data)=="table" then applyStatus(id,msg.data)
-    elseif msg.kind=="chat_history" or msg.kind=="chat_message" or msg.kind=="chat_groups" or msg.kind=="chat_contacts" or msg.kind=="chat_error" or msg.kind=="chat_ack" or msg.kind=="store_reply" or msg.kind=="app_catalog" or msg.kind=="app_error" then os.queueEvent("crystal_app_message",msg.kind,msg.data or {}) end
+    elseif msg.kind=="chat_history" or msg.kind=="chat_message" or msg.kind=="chat_groups" or msg.kind=="chat_contacts" or msg.kind=="chat_error" or msg.kind=="chat_ack" or msg.kind=="store_reply" or msg.kind=="app_catalog" or msg.kind=="app_error" or msg.kind=="market_reply" then os.queueEvent("crystal_app_message",msg.kind,msg.data or {}) end
    end
   elseif e=="timer" and a==timer then
    if os.clock()-lastHello>=1 then
@@ -338,7 +339,7 @@ local function appDrawer()
   local a=UI.click(buttons)
   if a=="back" then return
   elseif a=="market" then
-   if state.approved and not state.blocked then Market.run(UI) else waitBack("MARKET LOCKED",{"Connect and authorize this computer first."}) end
+   if state.approved and not state.blocked then Market.run(UI,Net,state) else waitBack("MARKET LOCKED",{"Connect and authorize this computer first."}) end
   elseif a=="store" then
    local catalog,err=requestCatalog()
    if not catalog then waitBack("STORE UNAVAILABLE",{tostring(err)})
