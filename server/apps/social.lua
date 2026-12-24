@@ -22,7 +22,7 @@ function S.handle(id,kind,data,ctx)
  if kind=="social_sync" then
   reply(true,"Feed updated.",{posts=feed(),name=d.name})
  elseif kind=="social_post" then
-  local text=tostring(data.text or ""):gsub("[%c]"," "):sub(1,240)
+  local text=tostring(data.text or ""):gsub("[%c]"," "):sub(1,1000)
   local image=type(data.image)=="string" and data.image:sub(1,64) or nil
   local drawing=type(data.drawing)=="string" and data.drawing:match("^[0-9A-Fa-f]+$") and data.drawing:sub(1,48) or nil
   if #text==0 and not image and not drawing then reply(false,"Write something or choose an image."); return end
