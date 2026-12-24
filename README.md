@@ -1,4 +1,4 @@
-# Crystal OS 0.9.37
+# Crystal OS 0.9.38
 
 CC:Tweaked operating system with a server-authoritative virtual economy and player marketplace.
 
@@ -43,3 +43,7 @@ Open ECONOMY on the SERVER computer to manage wallets. Cash deposit should only 
 ## Data
 
 Wallets, listings, transaction history, and vault records are saved in `/CrystalOS/server.dat` on the server computer. Client computers cannot directly edit this database.
+
+## Crystal Social
+
+Crystal Social is available in CLIENT, SCREEN MODE, and MOBILE. Posts are stored on the server and synchronized to authorized devices. Players can publish text, choose preset illustrations, and like or delete their own posts. Mobile mode includes a touch pixel-art canvas; CLIENT and SCREEN MODE use preset illustrations only. The SERVER mode hosts the social feed service and does not show the social app interface.
