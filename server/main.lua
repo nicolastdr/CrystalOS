@@ -237,6 +237,11 @@ local function network(id,kind,data)
   return
  end
  if kind:match("^market_") then marketRequest(id,kind,data); return end
+ if kind:match("^social_") then
+  local Social=dofile("/CrystalOS/server/apps/social.lua")
+  Social.handle(id,kind,data,{db=db,findDevice=find,authorized=function(deviceId) local d=find(deviceId); return d and d.approved==true and (tonumber(d.credits) or 0)>0 end,send=function(target,k,p) Net.send(target,k,p) end,save=save})
+  return
+ end
  if kind=="hello" then
   local d=find(id)
   if not d then
