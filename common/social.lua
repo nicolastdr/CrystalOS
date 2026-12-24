@@ -34,7 +34,7 @@ local function note(UI,title,msg)
  UI.click({UI.button(2,h-2,12,"BACK","back",colors.gray,1)})
 end
 local function draw(UI)
- local palette={colors.white,colors.red,colors.orange,colors.yellow,colors.lime,colors.green,colors.cyan,colors.blue}
+ local palette={colors.white,colors.yellow,colors.orange,colors.red,colors.green,colors.blue,colors.pink}
  local pixels={}; for i=1,48 do pixels[i]=1 end
  local selected=5
  while true do
