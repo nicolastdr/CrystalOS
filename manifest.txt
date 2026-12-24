@@ -1,4 +1,4 @@
-0.9.39
+0.9.40
 screen/main.lua
 screen/market.lua
 common/graphics.lua
