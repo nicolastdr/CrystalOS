@@ -79,16 +79,16 @@ local function create(UI,Net,state,allowDraw)
  if r then note(UI,r.ok and "POST PUBLISHED" or "POST FAILED",r.message) else note(UI,"SOCIAL OFFLINE",err) end
 end
 local art={
- sun="000000000000000000000000000000000000000000000000",
- heart="001100110111111011111110011111000001100000000000",
- star="000100000111110000111000001110000111110000010000",
- smile="000000001001001010000010100000101000001001111001",
- planet="000110000011111001111110011111100011110000011000",
- cat="100000011110001011111110101001010111111010000010",
- flower="000100000011100001111100000100000011100000010000",
+ sun="0000010000011100011111001111110011111100",
+ heart="110011001111111011111110011111000011100000010000",
+ star="000100000011100011111110001110000111110000010000",
+ smile="000000000110011001100110000000000100001000111000",
+ planet="000110000011111001111110111111100011110000011000",
+ cat="100000011110001011111110101001011011011010000010",
+ flower="000100000011100001111100011111000011100000010000",
  coffee="000000001111110011111100011111000011110000111100"
 }
-local palette={colors.black,colors.white,colors.red,colors.orange,colors.yellow,colors.lime,colors.green,colors.cyan,colors.blue,colors.purple,colors.pink,colors.brown,colors.gray,colors.lightGray,colors.magenta,colors.lightBlue}
+local palette={colors.black,colors.white,colors.yellow,colors.orange,colors.red,colors.green,colors.blue,colors.pink}
 local function preview(image,drawing,x,y)
  local data=drawing
  if not data and image then data=art[image] end
@@ -96,47 +96,80 @@ local function preview(image,drawing,x,y)
  for row=1,6 do
   term.setCursorPos(x,y+row-1)
   for col=1,8 do
-   local n=tonumber(data:sub((row-1)*8+col,(row-1)*8+col),16) or 1
-   term.setBackgroundColor(palette[(n%#palette)+1])
+   local n=tonumber(data:sub((row-1)*8+col,(row-1)*8+col),16) or 0
+   term.setBackgroundColor(palette[n+1] or colors.black)
    write(" ")
   end
  end
  term.setBackgroundColor(colors.black)
 end
+local function wrapText(value,width)
+ local lines={}
+ value=tostring(value or "")
+ for paragraph in (value.."\n"):gmatch("(.-)\n") do
+  local line=""
+  for word in paragraph:gmatch("%S+") do
+   if line=="" then line=word
+   elseif #line+#word+1<=width then line=line.." "..word
+   else lines[#lines+1]=line; line=word end
+   while #line>width do lines[#lines+1]=line:sub(1,width); line=line:sub(width+1) end
+  end
+  if line~="" then lines[#lines+1]=line end
+ end
+ return lines
+end
 local function feed(UI,Net,state)
  local r,err=wait(Net,state)
  if not r or not r.ok then note(UI,"FEED UNAVAILABLE",err or (r and r.message)); return end
  local posts=state.socialPosts or {}
- local page=1
+ local index=1
  while true do
-  local w,h=UI.frame("SOCIAL FEED","LATEST POSTS")
-  local per=math.max(1,math.min(2,math.floor((h-8)/10)))
-  local pages=math.max(1,math.ceil(#posts/per)); page=math.max(1,math.min(page,pages))
-  local buttons={}
-  if #posts==0 then UI.label(2,6,"No posts yet. Be the first to publish!",colors.lightGray) end
-  for i=(page-1)*per+1,math.min(#posts,page*per) do
-   local p=posts[i]; local y=4+((i-1)%per)*10
-   UI.label(2,y,tostring(p.author or "Player").."  #"..tostring(p.id),colors.cyan)
-   UI.label(2,y+1,tostring(p.text or ""),colors.white)
-   if p.image or p.drawing then preview(p.image,p.drawing,2,y+2) end
-   UI.label(2,y+8,"Likes: "..tostring(p.likes or 0),colors.lightGray)
-   buttons[#buttons+1]=UI.button(math.max(2,w-13),y+8,12,p.liked and "UNLIKE" or "LIKE","like:"..p.id,colors.green,1)
-   if tonumber(p.authorId)==os.getComputerID() then buttons[#buttons+1]=UI.button(math.max(2,w-13),y+9,12,"DELETE","delete:"..p.id,colors.red,1) end
-  end
-  buttons[#buttons+1]=UI.button(2,h-2,8,"PREV","prev",colors.gray,1)
-  buttons[#buttons+1]=UI.button(11,h-2,8,"NEXT","next",colors.gray,1)
-  buttons[#buttons+1]=UI.button(math.max(2,w-12),h-2,10,"BACK","back",colors.gray,1)
-  local a=UI.click(buttons)
-  if a=="back" then return
-  elseif a=="prev" then page=math.max(1,page-1)
-  elseif a=="next" then page=math.min(pages,page+1)
-  elseif type(a)=="string" and a:sub(1,5)=="like:" then
-   local rr=send(Net,state,"social_like",{id=tonumber(a:sub(6))}); if rr and rr.posts then posts=rr.posts end
-  elseif type(a)=="string" and a:sub(1,7)=="delete:" then
-   local rr=send(Net,state,"social_delete",{id=tonumber(a:sub(8))}); if rr and rr.posts then posts=rr.posts end
+  local w,h=UI.frame("SOCIAL FEED","POST "..index.."/"..math.max(1,#posts))
+  local p=posts[index]
+  if not p then
+   UI.label(2,6,"No posts yet. Be the first to publish!",colors.lightGray)
+   local a=UI.click({UI.button(2,h-2,8,"PREV","prev",colors.gray,1),UI.button(11,h-2,8,"NEXT","next",colors.gray,1),UI.button(math.max(2,w-12),h-2,10,"BACK","back",colors.gray,1)})
+   if a=="back" then return elseif a=="prev" then index=math.max(1,index-1) elseif a=="next" then index=math.min(#posts,index+1) end
+  else
+   UI.label(2,4,tostring(p.author or "Player").."  #"..tostring(p.id),colors.cyan)
+   local textY=5
+   if p.image or p.drawing then preview(p.image,p.drawing,2,5); textY=12 end
+   local room=math.max(1,h-textY-6)
+   local lines=wrapText(p.text or "",math.max(8,w-3))
+   local pages=math.max(1,math.ceil(#lines/room))
+   local textPage=1
+   while true do
+    for j=1,room do
+     local line=lines[(textPage-1)*room+j]
+     if line then UI.label(2,textY+j-1,line,colors.white) end
+    end
+    if pages>1 then UI.label(2,h-4,"TEXT "..textPage.."/"..pages,colors.gray) end
+    UI.label(2,h-3,"Likes: "..tostring(p.likes or 0),colors.lightGray)
+    local controls={
+     UI.button(2,h-2,8,"PREV","prev",colors.gray,1),
+     UI.button(11,h-2,8,"NEXT","next",colors.gray,1),
+     UI.button(math.max(2,w-12),h-2,10,"BACK","back",colors.gray,1),
+     UI.button(2,h-5,10,p.liked and "UNLIKE" or "LIKE","like:"..p.id,colors.green,1)
+    }
+    if tonumber(p.authorId)==os.getComputerID() then controls[#controls+1]=UI.button(14,h-5,10,"DELETE","delete:"..p.id,colors.red,1) end
+    local a=UI.click(controls)
+    if a=="back" then return
+    elseif a=="prev" then
+     if textPage>1 then textPage=textPage-1 else index=math.max(1,index-1); break end
+    elseif a=="next" then
+     if textPage<pages then textPage=textPage+1 else index=math.min(#posts,index+1); break end
+    elseif type(a)=="string" and a:sub(1,5)=="like:" then
+     local rr=send(Net,state,"social_like",{id=tonumber(a:sub(6))}); if rr and rr.posts then posts=rr.posts end
+     p=posts[index] or p; break
+    elseif type(a)=="string" and a:sub(1,7)=="delete:" then
+     local rr=send(Net,state,"social_delete",{id=tonumber(a:sub(8))}); if rr and rr.posts then posts=rr.posts end
+     index=math.min(index,#posts); break
+    end
+   end
   end
  end
 end
+
 function S.run(UI,Net,state,allowDraw)
  while true do
   local w,h=UI.frame("CRYSTAL SOCIAL","COMMUNITY")
