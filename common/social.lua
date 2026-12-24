@@ -124,52 +124,66 @@ local function feed(UI,Net,state)
  local posts=state.socialPosts or {}
  local index=1
  while true do
-  local w,h=UI.frame("SOCIAL FEED","POST "..index.."/"..math.max(1,#posts))
   local p=posts[index]
   if not p then
+   local w,h=UI.frame("SOCIAL FEED","COMMUNITY")
    UI.label(2,6,"No posts yet. Be the first to publish!",colors.lightGray)
-   local a=UI.click({UI.button(2,h-2,8,"PREV","prev",colors.gray,1),UI.button(11,h-2,8,"NEXT","next",colors.gray,1),UI.button(math.max(2,w-12),h-2,10,"BACK","back",colors.gray,1)})
-   if a=="back" then return elseif a=="prev" then index=math.max(1,index-1) elseif a=="next" then index=math.min(#posts,index+1) end
+   if UI.click({UI.button(math.max(2,w-12),h-2,10,"BACK","back",colors.gray,1)})=="back" then return end
   else
-   UI.label(2,4,tostring(p.author or "Player").."  #"..tostring(p.id),colors.cyan)
-   local textY=5
-   if p.image or p.drawing then preview(p.image,p.drawing,2,5); textY=12 end
-   local room=math.max(1,h-textY-6)
-   local lines=wrapText(p.text or "",math.max(8,w-3))
-   local pages=math.max(1,math.ceil(#lines/room))
    local textPage=1
-   while true do
+   local finished=false
+   while not finished do
+    -- Redraw the whole screen on every step so previous text cannot remain underneath.
+    local w,h=UI.frame("SOCIAL FEED","POST "..index.."/"..math.max(1,#posts))
+    UI.label(2,4,tostring(p.author or "Player").."  #"..tostring(p.id),colors.cyan)
+    local textY=5
+    if p.image or p.drawing then preview(p.image,p.drawing,2,5); textY=12 end
+    local room=math.max(1,h-textY-6)
+    local lines=wrapText(p.text or "",math.max(8,w-3))
+    local pages=math.max(1,math.ceil(#lines/room))
+    local first=(textPage-1)*room+1
     for j=1,room do
-     local line=lines[(textPage-1)*room+j]
+     local line=lines[first+j-1]
      if line then UI.label(2,textY+j-1,line,colors.white) end
     end
-    if pages>1 then UI.label(2,h-4,"TEXT "..textPage.."/"..pages,colors.gray) end
-    UI.label(2,h-3,"Likes: "..tostring(p.likes or 0),colors.lightGray)
+    UI.label(2,h-4,"Likes: "..tostring(p.likes or 0),colors.lightGray)
     local controls={
-     UI.button(2,h-2,8,"PREV","prev",colors.gray,1),
-     UI.button(11,h-2,8,"NEXT","next",colors.gray,1),
-     UI.button(math.max(2,w-12),h-2,10,"BACK","back",colors.gray,1),
+     UI.button(2,h-2,math.max(16,w-4),textPage<pages and "CONTINUE DOWN" or (index<#posts and "NEXT POST" or "END OF POST"),"continue",colors.blue,2),
+     UI.button(math.max(2,w-12),h-5,10,"BACK","back",colors.gray,1),
      UI.button(2,h-5,10,p.liked and "UNLIKE" or "LIKE","like:"..p.id,colors.green,1)
     }
     if tonumber(p.authorId)==os.getComputerID() then controls[#controls+1]=UI.button(14,h-5,10,"DELETE","delete:"..p.id,colors.red,1) end
     local a=UI.click(controls)
     if a=="back" then return
-    elseif a=="prev" then
-     if textPage>1 then textPage=textPage-1 else index=math.max(1,index-1); break end
-    elseif a=="next" then
-     if textPage<pages then textPage=textPage+1 else index=math.min(#posts,index+1); break end
+    elseif a=="continue" then
+     if textPage<pages then
+      textPage=textPage+1
+     elseif index<#posts then
+      index=index+1
+      finished=true
+     else
+      finished=true
+     end
     elseif type(a)=="string" and a:sub(1,5)=="like:" then
-     local rr=send(Net,state,"social_like",{id=tonumber(a:sub(6))}); if rr and rr.posts then posts=rr.posts end
-     p=posts[index] or p; break
+     local rr=send(Net,state,"social_like",{id=tonumber(a:sub(6))})
+     if rr and rr.posts then posts=rr.posts end
+     p=posts[index] or p
     elseif type(a)=="string" and a:sub(1,7)=="delete:" then
-     local rr=send(Net,state,"social_delete",{id=tonumber(a:sub(8))}); if rr and rr.posts then posts=rr.posts end
-     index=math.min(index,#posts); break
+     local rr=send(Net,state,"social_delete",{id=tonumber(a:sub(8))})
+     if rr and rr.posts then posts=rr.posts end
+     index=math.min(index,#posts)
+     finished=true
     end
    end
   end
+  if index>#posts then
+   local w,h=UI.frame("SOCIAL FEED","COMMUNITY")
+   UI.label(2,6,"You have reached the end of the feed.",colors.lightGray)
+   if UI.click({UI.button(math.max(2,w-12),h-2,10,"BACK","back",colors.gray,1)})=="back" then return end
+   return
+  end
  end
 end
-
 function S.run(UI,Net,state,allowDraw)
  while true do
   local w,h=UI.frame("CRYSTAL SOCIAL","COMMUNITY")
