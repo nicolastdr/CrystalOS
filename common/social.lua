@@ -1,0 +1,130 @@
+-- Crystal Social shared interface
+local S={}
+local presets={"sun","heart","star","smile","planet","cat","flower","coffee"}
+local function ask(UI,p,d) return UI.ask(p,d or "") end
+local function wait(Net,state)
+ if not state.serverId then return nil,"No server connection." end
+ Net.send(state.serverId,"social_sync",{})
+ local timer=os.startTimer(6)
+ while true do
+  local e,a,b=os.pullEventRaw()
+  if e=="crystal_app_message" and a=="social_reply" then
+   if b and b.posts then state.socialPosts=b.posts end
+   return b
+  elseif e=="timer" and a==timer then return nil,"Server did not answer." end
+ end
+end
+local function send(Net,state,kind,data)
+ if not state.serverId then return nil,"No server connection." end
+ Net.send(state.serverId,kind,data)
+ local timer=os.startTimer(6)
+ while true do
+  local e,a,b=os.pullEventRaw()
+  if e=="crystal_app_message" and a=="social_reply" then
+   if b and b.posts then state.socialPosts=b.posts end
+   return b
+  elseif e=="timer" and a==timer then return nil,"Server did not answer." end
+ end
+end
+local function note(UI,title,msg)
+ local w,h=UI.frame(title,"CRYSTAL SOCIAL")
+ UI.label(2,5,tostring(msg or ""),colors.lightGray)
+ UI.click({UI.button(2,h-2,12,"BACK","back",colors.gray,1)})
+end
+local function draw(UI)
+ local palette={colors.white,colors.red,colors.orange,colors.yellow,colors.lime,colors.green,colors.cyan,colors.blue,colors.purple,colors.pink,colors.brown,colors.gray}
+ local pixels={}; for i=1,48 do pixels[i]=1 end
+ local selected=5
+ while true do
+  local w,h=UI.frame("DRAW A PICTURE","TOUCH CANVAS")
+  UI.label(2,3,"Choose a color, then tap the pixels.",colors.lightGray)
+  local buttons={}
+  for c,col in ipairs(palette) do
+   buttons[#buttons+1]=UI.button(2+(c-1)*3,5,3," "..c,"color:"..c,col,1)
+  end
+  local cw=math.max(2,math.min(4,math.floor((w-4)/8)))
+  local x0=2; local y0=8
+  for y=1,6 do for x=1,8 do
+   local idx=(y-1)*8+x
+   buttons[#buttons+1]=UI.button(x0+(x-1)*cw,y0+(y-1)*2,cw," ","pixel:"..idx,palette[pixels[idx]],2)
+  end end
+  buttons[#buttons+1]=UI.button(2,h-2,10,"CLEAR","clear",colors.red,1)
+  buttons[#buttons+1]=UI.button(14,h-2,10,"USE IMAGE","done",colors.green,1)
+  buttons[#buttons+1]=UI.button(math.max(2,w-12),h-2,10,"CANCEL","cancel",colors.gray,1)
+  local a=UI.click(buttons)
+  if a=="done" then local out=""; for i=1,48 do out=out..string.format("%X",pixels[i]) end; return out
+  elseif a=="cancel" or a=="back" then return nil
+  elseif a=="clear" then for i=1,48 do pixels[i]=1 end
+  elseif type(a)=="string" and a:match("^color:") then selected=tonumber(a:sub(7)) or 1
+  elseif type(a)=="string" and a:match("^pixel:") then local idx=tonumber(a:sub(7)); if idx then pixels[idx]=selected end end
+ end
+end
+local function create(UI,Net,state,allowDraw)
+ local text=ask(UI,"What do you want to post?","")
+ if not text or text=="" then return end
+ local image,drawing
+ local w,h=UI.frame("ADD AN IMAGE","OPTIONAL")
+ UI.label(2,4,"Choose an illustration for your post.",colors.lightGray)
+ local buttons={}
+ for i,name in ipairs(presets) do
+  local col=(i-1)%2; local row=math.floor((i-1)/2)
+  buttons[#buttons+1]=UI.button(2+col*18,6+row*3,16,name,"preset:"..name,({colors.yellow,colors.red,colors.orange,colors.lime,colors.blue,colors.purple,colors.pink,colors.brown})[i],2)
+ end
+ if allowDraw then buttons[#buttons+1]=UI.button(2,h-2,18,"DRAW WITH TOUCH","draw",colors.cyan,1) end
+ buttons[#buttons+1]=UI.button(math.max(2,w-12),h-2,10,"NO IMAGE","none",colors.gray,1)
+ local a=UI.click(buttons)
+ if type(a)=="string" and a:sub(1,7)=="preset:" then image=a:sub(8)
+ elseif a=="draw" then drawing=draw(UI) end
+ local r,err=send(Net,state,"social_post",{text=text,image=image,drawing=drawing})
+ if r then note(UI,r.ok and "POST PUBLISHED" or "POST FAILED",r.message) else note(UI,"SOCIAL OFFLINE",err) end
+end
+local function feed(UI,Net,state)
+ local r,err=wait(Net,state)
+ if not r or not r.ok then note(UI,"FEED UNAVAILABLE",err or (r and r.message)); return end
+ local posts=state.socialPosts or {}
+ local page=1
+ while true do
+  local w,h=UI.frame("SOCIAL FEED","LATEST POSTS")
+  local per=math.max(1,math.min(3,math.floor((h-8)/5)))
+  local pages=math.max(1,math.ceil(#posts/per)); page=math.max(1,math.min(page,pages))
+  local buttons={}
+  if #posts==0 then UI.label(2,6,"No posts yet. Be the first to publish!",colors.lightGray) end
+  for i=(page-1)*per+1,math.min(#posts,page*per) do
+   local p=posts[i]; local y=4+((i-1)%per)*5
+   UI.label(2,y,tostring(p.author or "Player").."  #"..tostring(p.id),colors.cyan)
+   UI.label(2,y+1,tostring(p.text or ""),colors.white)
+   if p.image then UI.label(2,y+2,"[Image: "..tostring(p.image).."]",colors.yellow)
+   elseif p.drawing then UI.label(2,y+2,"[Custom pixel art]",colors.pink) end
+   UI.label(2,y+3,"Likes: "..tostring(p.likes or 0),colors.lightGray)
+   buttons[#buttons+1]=UI.button(math.max(2,w-13),y+2,12,p.liked and "UNLIKE" or "LIKE","like:"..p.id,colors.green,1)
+   if tonumber(p.authorId)==os.getComputerID() then buttons[#buttons+1]=UI.button(math.max(2,w-13),y+3,12,"DELETE","delete:"..p.id,colors.red,1) end
+  end
+  buttons[#buttons+1]=UI.button(2,h-2,8,"PREV","prev",colors.gray,1)
+  buttons[#buttons+1]=UI.button(11,h-2,8,"NEXT","next",colors.gray,1)
+  buttons[#buttons+1]=UI.button(math.max(2,w-12),h-2,10,"BACK","back",colors.gray,1)
+  local a=UI.click(buttons)
+  if a=="back" then return
+  elseif a=="prev" then page=math.max(1,page-1)
+  elseif a=="next" then page=math.min(pages,page+1)
+  elseif type(a)=="string" and a:sub(1,5)=="like:" then
+   local rr=send(Net,state,"social_like",{id=tonumber(a:sub(6))}); if rr and rr.posts then posts=rr.posts end
+  elseif type(a)=="string" and a:sub(1,7)=="delete:" then
+   local rr=send(Net,state,"social_delete",{id=tonumber(a:sub(8))}); if rr and rr.posts then posts=rr.posts end
+  end
+ end
+end
+function S.run(UI,Net,state,allowDraw)
+ while true do
+  local w,h=UI.frame("CRYSTAL SOCIAL","COMMUNITY")
+  UI.label(2,4,"Share ideas, moments and drawings with your server.",colors.lightGray)
+  local a=UI.click({
+   UI.button(2,7,math.max(16,w-4),"OPEN FEED","feed",colors.blue,2),
+   UI.button(2,11,math.max(16,w-4),"CREATE POST","create",colors.green,2),
+   UI.button(math.max(2,w-14),h-2,12,"BACK","back",colors.gray,1)
+  })
+  if a=="back" then return
+  elseif a=="feed" then feed(UI,Net,state)
+  elseif a=="create" then create(UI,Net,state,allowDraw) end
+ end
+end
+return S
