@@ -1,4 +1,4 @@
-# Crystal OS 0.9.36
+# Crystal OS 0.9.37
 
 CC:Tweaked operating system with a server-authoritative virtual economy and player marketplace.
 
@@ -28,6 +28,7 @@ Choose CLIENT, SERVER, MOBILE, or SCREEN MODE.
 - Payment is transferred to the seller's wallet by the server.
 - The seller and buyer arrange physical item delivery in Minecraft; the Market records the payment and stock, but does not move Minecraft items automatically.
 - Players can remove their own listings.
+- Screen Mode includes the same Market and wallet experience in Workspace.
 
 ## Server administration
 
