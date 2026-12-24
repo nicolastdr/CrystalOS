@@ -1,6 +1,5 @@
-0.9.34
+0.9.35
 screen/main.lua
-bank/main.lua
 common/graphics.lua
 common/ui.lua
 common/utilities.lua
