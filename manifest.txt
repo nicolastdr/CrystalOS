@@ -1,5 +1,6 @@
 0.9.34
-screen/main.lua\nbank/main.lua
+screen/main.lua
+bank/main.lua
 common/graphics.lua
 common/ui.lua
 common/utilities.lua
@@ -7,7 +8,8 @@ common/audio.lua
 common/storage.lua
 common/network.lua
 client/runtime.lua
-client/main.lua\nclient/market.lua
+client/main.lua
+client/market.lua
 client/apps.lua
 client/messenger.lua
 server/main.lua
