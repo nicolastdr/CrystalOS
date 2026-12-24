@@ -78,6 +78,31 @@ local function create(UI,Net,state,allowDraw)
  local r,err=send(Net,state,"social_post",{text=text,image=image,drawing=drawing})
  if r then note(UI,r.ok and "POST PUBLISHED" or "POST FAILED",r.message) else note(UI,"SOCIAL OFFLINE",err) end
 end
+local art={
+ sun="000000000000000000000000000000000000000000000000",
+ heart="001100110111111011111110011111000001100000000000",
+ star="000100000111110000111000001110000111110000010000",
+ smile="000000001001001010000010100000101000001001111001",
+ planet="000110000011111001111110011111100011110000011000",
+ cat="100000011110001011111110101001010111111010000010",
+ flower="000100000011100001111100000100000011100000010000",
+ coffee="000000001111110011111100011111000011110000111100"
+}
+local palette={colors.black,colors.white,colors.red,colors.orange,colors.yellow,colors.lime,colors.green,colors.cyan,colors.blue,colors.purple,colors.pink,colors.brown,colors.gray,colors.lightGray,colors.magenta,colors.lightBlue}
+local function preview(image,drawing,x,y)
+ local data=drawing
+ if not data and image then data=art[image] end
+ if type(data)~="string" or #data<48 then return end
+ for row=1,6 do
+  term.setCursorPos(x,y+row-1)
+  for col=1,8 do
+   local n=tonumber(data:sub((row-1)*8+col,(row-1)*8+col),16) or 1
+   term.setBackgroundColor(palette[(n%#palette)+1])
+   write(" ")
+  end
+ end
+ term.setBackgroundColor(colors.black)
+end
 local function feed(UI,Net,state)
  local r,err=wait(Net,state)
  if not r or not r.ok then note(UI,"FEED UNAVAILABLE",err or (r and r.message)); return end
@@ -85,19 +110,18 @@ local function feed(UI,Net,state)
  local page=1
  while true do
   local w,h=UI.frame("SOCIAL FEED","LATEST POSTS")
-  local per=math.max(1,math.min(3,math.floor((h-8)/5)))
+  local per=math.max(1,math.min(2,math.floor((h-8)/10)))
   local pages=math.max(1,math.ceil(#posts/per)); page=math.max(1,math.min(page,pages))
   local buttons={}
   if #posts==0 then UI.label(2,6,"No posts yet. Be the first to publish!",colors.lightGray) end
   for i=(page-1)*per+1,math.min(#posts,page*per) do
-   local p=posts[i]; local y=4+((i-1)%per)*5
+   local p=posts[i]; local y=4+((i-1)%per)*10
    UI.label(2,y,tostring(p.author or "Player").."  #"..tostring(p.id),colors.cyan)
    UI.label(2,y+1,tostring(p.text or ""),colors.white)
-   if p.image then UI.label(2,y+2,"[Image: "..tostring(p.image).."]",colors.yellow)
-   elseif p.drawing then UI.label(2,y+2,"[Custom pixel art]",colors.pink) end
-   UI.label(2,y+3,"Likes: "..tostring(p.likes or 0),colors.lightGray)
-   buttons[#buttons+1]=UI.button(math.max(2,w-13),y+2,12,p.liked and "UNLIKE" or "LIKE","like:"..p.id,colors.green,1)
-   if tonumber(p.authorId)==os.getComputerID() then buttons[#buttons+1]=UI.button(math.max(2,w-13),y+3,12,"DELETE","delete:"..p.id,colors.red,1) end
+   if p.image or p.drawing then preview(p.image,p.drawing,2,y+2) end
+   UI.label(2,y+8,"Likes: "..tostring(p.likes or 0),colors.lightGray)
+   buttons[#buttons+1]=UI.button(math.max(2,w-13),y+8,12,p.liked and "UNLIKE" or "LIKE","like:"..p.id,colors.green,1)
+   if tonumber(p.authorId)==os.getComputerID() then buttons[#buttons+1]=UI.button(math.max(2,w-13),y+9,12,"DELETE","delete:"..p.id,colors.red,1) end
   end
   buttons[#buttons+1]=UI.button(2,h-2,8,"PREV","prev",colors.gray,1)
   buttons[#buttons+1]=UI.button(11,h-2,8,"NEXT","next",colors.gray,1)
