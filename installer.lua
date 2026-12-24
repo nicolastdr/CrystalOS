@@ -98,18 +98,22 @@ local ok,err=pcall(function()
  term.setCursorPos(2,4); term.setTextColor(colors.white)
  write("Previous version: "..oldVersion)
 
- writeFile(ROOT.."/install_backup_info.txt","Previous version: "..oldVersion.."\nUpgrade: "..VERSION.."\n")
+ writeFile(ROOT.."/install_backup_info.txt","Previous version: "..oldVersion.."
+Upgrade: "..VERSION.."
+")
  local manifest=fetch("manifest.txt")
  local paths={}
  local first=true
- for line in manifest:gmatch("[^\r\n]+") do
+ for line in manifest:gmatch("[^\r
+]+") do
   if first then first=false else paths[#paths+1]=line end
  end
 
  local function include(path)
   return path:match("^common/") or path:match("^apps/")
    or (role=="client" and path:match("^client/"))
-   or (role=="server" and path:match("^server/"))\n   or (role=="bank" and path:match("^bank/"))
+   or (role=="server" and path:match("^server/"))
+   or (role=="bank" and path:match("^bank/"))
    or (role=="mobile" and (path:match("^mobile/") or path=="client/runtime.lua" or path=="client/messenger.lua"))
    or (role=="screen" and (path:match("^screen/") or path=="client/runtime.lua"))
    or (role=="server" and path:match("^app_repository/"))
