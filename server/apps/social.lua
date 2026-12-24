@@ -11,16 +11,22 @@ function S.handle(id,kind,data,ctx)
   if extra then for k,v in pairs(extra) do p[k]=v end end
   ctx.send(id,"social_reply",p)
  end
- local function feed()
+ local function feed(offset,limit)
+  offset=math.max(0,tonumber(offset) or 0)
+  limit=math.max(1,math.min(50,tonumber(limit) or 25))
   local out={}
-  for i=#social.posts,math.max(1,#social.posts-49),-1 do
+  local last=#social.posts-offset
+  local first=math.max(1,last-limit+1)
+  for i=last,first,-1 do
    local p=social.posts[i]
-   out[#out+1]={id=p.id,author=p.author,authorId=p.authorId,text=p.text,image=p.image,drawing=p.drawing,stamp=p.stamp,likes=p.likes or 0,liked=type(p.likedBy)=="table" and p.likedBy[tostring(id)]==true or false}
+   if p then
+    out[#out+1]={id=p.id,author=p.author,authorId=p.authorId,text=p.text,image=p.image,drawing=p.drawing,stamp=p.stamp,likes=p.likes or 0,liked=type(p.likedBy)=="table" and p.likedBy[tostring(id)]==true or false}
+   end
   end
-  return out
+  return out,offset+#out<#social.posts
  end
  if kind=="social_sync" then
-  reply(true,"Feed updated.",{posts=feed(),name=d.name})
+  local posts,more=feed(data.offset,data.limit); reply(true,"Feed updated.",{posts=posts,hasMore=more,name=d.name})
  elseif kind=="social_post" then
   local text=tostring(data.text or ""):gsub("[%c]"," "):sub(1,1000)
   local image=type(data.image)=="string" and data.image:sub(1,64) or nil
@@ -28,9 +34,9 @@ function S.handle(id,kind,data,ctx)
   if #text==0 and not image and not drawing then reply(false,"Write something or choose an image."); return end
   social.nextId=social.nextId+1
   social.posts[#social.posts+1]={id=social.nextId,author=d.name,authorId=id,text=text,image=image,drawing=drawing,stamp=os.epoch("utc"),likes=0,likedBy={}}
-  while #social.posts>100 do table.remove(social.posts,1) end
+  while #social.posts>5000 do table.remove(social.posts,1) end
   ctx.save()
-  reply(true,"Your post is published.",{posts=feed()})
+  local posts,more=feed(0,25); reply(true,"Your post is published.",{posts=posts,hasMore=more})
  elseif kind=="social_like" then
   local target=tonumber(data.id)
   for _,p in ipairs(social.posts) do
@@ -39,7 +45,7 @@ function S.handle(id,kind,data,ctx)
     local key=tostring(id)
     if p.likedBy[key] then p.likedBy[key]=nil; p.likes=math.max(0,(p.likes or 0)-1)
     else p.likedBy[key]=true; p.likes=(p.likes or 0)+1 end
-    ctx.save(); reply(true,"Reaction updated.",{posts=feed()}); return
+    ctx.save(); local posts,more=feed(0,25); reply(true,"Reaction updated.",{posts=posts,hasMore=more}); return
    end
   end
   reply(false,"Post not found.")
