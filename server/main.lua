@@ -368,7 +368,7 @@ local function draw()
   UI.label(2,8,"Cash deposits must be physically secured in the vault first.",colors.lightGray)
   buttons[#buttons+1]=UI.button(2,10,20,"DEPOSIT CASH","cashin",colors.green,2)
   buttons[#buttons+1]=UI.button(24,10,20,"GRANT MONEY","grant",colors.blue,2)
-  buttons[#buttons+1]=UI.button(2,13,20,"REMOVE MONEY","take",colors.red,2)
+  buttons[#buttons+1]=UI.button(2,13,20,"CASH WITHDRAW","cashout",colors.red,2)
   buttons[#buttons+1]=UI.button(24,13,20,"SET BALANCE","walletset",colors.orange,2)
   buttons[#buttons+1]=UI.button(2,h-3,14,"BACK","back",colors.gray,2)
  elseif screen=="messages" then
@@ -469,7 +469,7 @@ while true do
      sleep(1)
     end
    end
-  elseif action=="cashin" or action=="grant" or action=="take" or action=="walletset" then
+  elseif action=="cashin" or action=="grant" or action=="cashout" or action=="walletset" then
    local d=selectedDevice()
    if d then
     local amount=tonumber(UI.ask("Amount",10))
@@ -480,7 +480,7 @@ while true do
       db.economy.vault=db.economy.vault+amount; d.wallet=d.wallet+amount
       economyLog("cash deposit",d.name,"VAULT",amount,"Physical cash received and secured")
      elseif action=="grant" then d.wallet=d.wallet+amount; economyLog("grant","SERVER",d.name,amount,"Administrator grant")
-     elseif action=="take" then amount=math.min(amount,d.wallet); d.wallet=d.wallet-amount; economyLog("debit",d.name,"SERVER",amount,"Administrator removal")
+     elseif action=="cashout" then amount=math.min(amount,d.wallet,db.economy.vault); d.wallet=d.wallet-amount; db.economy.vault=db.economy.vault-amount; economyLog("cash withdrawal",d.name,"VAULT",amount,"Physical cash paid out")
      else d.wallet=amount; economyLog("balance set","SERVER",d.name,amount,"Administrator set balance") end
      sendStatus(d); save()
     end
