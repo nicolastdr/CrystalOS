@@ -69,7 +69,7 @@ local function chooseTrader(UI,terminal)
   end
  end
 end
-local function showTrades(UI,trader)
+local function showTrades(UI,trader,editable)
  local node=getNode(trader)
  if not node then wait(UI,"TRADER NOT READY",{"This trader does not expose item-trade controls.","Use an item trading machine with an item-trades node."}); return end
  local ok,count=call(node,"tradeCount")
@@ -95,7 +95,7 @@ local function showTrades(UI,trader)
  if #offers==0 then wait(UI,"TRADES UNAVAILABLE",{"The terminal found this trader, but its item offers could not be read.","Check that the computer has permission to access this machine."}); return end
  local page=1
  while true do
-  local w,h=UI.frame("SHOP OFFERS","TRADER "..tostring(trader.getName and trader.getName() or ""))
+  local traderName="Network trader"\n  local nameOK,nameValue=call(trader,"getName")\n  if nameOK then traderName=tostring(nameValue) end\n  local w,h=UI.frame("SHOP OFFERS",traderName)
   local per=math.max(1,math.min(4,math.floor((h-9)/3)))
   local pages=math.max(1,math.ceil(#offers/per)); page=math.max(1,math.min(page,pages))
   local buttons={}
@@ -103,7 +103,7 @@ local function showTrades(UI,trader)
    local v=offers[i]; local y=5+((i-1)%per)*3
    UI.label(2,y,"#"..v.slot.." "..v.product,colors.white)
    UI.label(2,y+1,"Price: "..v.price.." | Stock: "..v.stock.." | "..v.direction,colors.lightGray)
-   buttons[#buttons+1]=UI.button(math.max(2,w-13),y,12,"EDIT","edit:"..i,colors.blue,2)
+   if editable then buttons[#buttons+1]=UI.button(math.max(2,w-13),y,12,"EDIT","edit:"..i,colors.blue,2) end
   end
   buttons[#buttons+1]=UI.button(2,h-2,9,"PREV","prev",colors.gray,1)
   buttons[#buttons+1]=UI.button(12,h-2,9,"NEXT","next",colors.gray,1)
@@ -112,7 +112,7 @@ local function showTrades(UI,trader)
   if a=="back" then return
   elseif a=="prev" then page=math.max(1,page-1)
   elseif a=="next" then page=math.min(pages,page+1)
-  elseif type(a)=="string" and a:sub(1,5)=="edit:" then
+  elseif editable and type(a)=="string" and a:sub(1,5)=="edit:" then
    local v=offers[tonumber(a:sub(6))]
    if v then
     local itemId=UI.ask("Item ID to sell","minecraft:diamond")
@@ -121,8 +121,7 @@ local function showTrades(UI,trader)
      local price=UI.ask("Lightman's Currency price","coin;1-lightmanscurrency:coin_copper")
      if amount and amount>=1 and amount<=64 and price and price~="" then
       local a1,r1=call(v.trade,"setItem",1,itemId,math.floor(amount))
-      local a2,r2=call(v.trade,"setDirection","SALE")
-      local a3,r3=call(v.trade,"setPrice",price)
+      local dirOK,currentDir=call(v.trade,"getDirection")\n      local a2,r2=true,true\n      if not dirOK or tostring(currentDir)~="SALE" then a2,r2=call(v.trade,"setDirection","SALE") end\n      local a3,r3=call(v.trade,"setPrice",price)
       if a1 and r1==true and a2 and r2==true and a3 and r3==true then
        wait(UI,"OFFER UPDATED",{"The Lightman's Currency trade was updated.","Item: "..itemId,"Amount: "..math.floor(amount),"Price: "..price,"The machine still controls the actual purchase and stock."})
       else
@@ -155,7 +154,7 @@ function M.run(UI)
  while true do
   local w,h=UI.frame("CRYSTAL MARKET","LIGHTMAN'S CURRENCY")
   UI.label(2,4,"Connected terminal: "..selected,colors.cyan)
-  UI.label(2,6,"Browse real network traders and configure their offers.",colors.lightGray)
+  UI.label(2,6,"Browse live offers or configure your own network trader.",colors.lightGray)
   local a=UI.click({
    UI.button(2,9,math.min(22,w-3),"BROWSE SHOPS","browse",colors.blue,2),
    UI.button(2,12,math.min(22,w-3),"CREATE / EDIT SHOP","manage",colors.green,2),
@@ -166,7 +165,7 @@ function M.run(UI)
    local item=chooseTrader(UI,terminal)
    if item then
     local trader,err=getTrader(terminal,item.id)
-    if trader then showTrades(UI,trader) else wait(UI,"SHOP ERROR",{tostring(err)}) end
+    if trader then showTrades(UI,trader,a=="manage") else wait(UI,"SHOP ERROR",{tostring(err)}) end
    end
   end
  end
