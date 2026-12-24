@@ -2,25 +2,27 @@
 local S={}
 local presets={"sun","heart","star","smile","planet","cat","flower","coffee"}
 local function ask(UI,p,d) return UI.ask(p,d or "") end
-local function wait(Net,state)
+local function wait(Net,state,eventName)
+ eventName=eventName or "crystal_app_message"
  if not state.serverId then return nil,"No server connection." end
  Net.send(state.serverId,"social_sync",{})
  local timer=os.startTimer(6)
  while true do
   local e,a,b=os.pullEventRaw()
-  if e=="crystal_app_message" and a=="social_reply" then
+  if e==eventName and a=="social_reply" then
    if b and b.posts then state.socialPosts=b.posts end
    return b
   elseif e=="timer" and a==timer then return nil,"Server did not answer." end
  end
 end
-local function send(Net,state,kind,data)
+local function send(Net,state,kind,data,eventName)
+ eventName=eventName or "crystal_app_message"
  if not state.serverId then return nil,"No server connection." end
  Net.send(state.serverId,kind,data)
  local timer=os.startTimer(6)
  while true do
   local e,a,b=os.pullEventRaw()
-  if e=="crystal_app_message" and a=="social_reply" then
+  if e==eventName and a=="social_reply" then
    if b and b.posts then state.socialPosts=b.posts end
    return b
   elseif e=="timer" and a==timer then return nil,"Server did not answer." end
@@ -59,7 +61,7 @@ local function draw(UI)
   elseif type(a)=="string" and a:match("^pixel:") then local idx=tonumber(a:sub(7)); if idx then pixels[idx]=selected end end
  end
 end
-local function create(UI,Net,state,allowDraw)
+local function create(UI,Net,state,allowDraw,eventName)
  local text=ask(UI,"What do you want to post?","")
  if not text or text=="" then return end
  local image,drawing
@@ -75,18 +77,18 @@ local function create(UI,Net,state,allowDraw)
  local a=UI.click(buttons)
  if type(a)=="string" and a:sub(1,7)=="preset:" then image=a:sub(8)
  elseif a=="draw" then drawing=draw(UI) end
- local r,err=send(Net,state,"social_post",{text=text,image=image,drawing=drawing})
+ local r,err=send(Net,state,"social_post",{text=text,image=image,drawing=drawing},eventName)
  if r then note(UI,r.ok and "POST PUBLISHED" or "POST FAILED",r.message) else note(UI,"SOCIAL OFFLINE",err) end
 end
 local art={
- sun="0000010000011100011111001111110011111100",
- heart="110011001111111011111110011111000011100000010000",
- star="000100000011100011111110001110000111110000010000",
- smile="000000000110011001100110000000000100001000111000",
- planet="000110000011111001111110111111100011110000011000",
- cat="100000011110001011111110101001011011011010000010",
- flower="000100000011100001111100011111000011100000010000",
- coffee="000000001111110011111100011111000011110000111100"
+ sun="000220000022220002222220022222200022220000022000",
+ heart="044004404444444444444444044444400044440000044000",
+ star="000200000022200002222220222222220002220000022000",
+ smile="000000000600006006000060000000000600006000666000",
+ planet="000660000066666002222220222222200066660000066000",
+ cat="600000066600006066666660606006060660606000600060",
+ flower="000200000022200002222220022222200002220000022000",
+ coffee="000000003333333033333330033333300033330000333300"
 }
 local palette={colors.black,colors.white,colors.yellow,colors.orange,colors.red,colors.green,colors.blue,colors.pink}
 local function preview(image,drawing,x,y)
@@ -102,6 +104,7 @@ local function preview(image,drawing,x,y)
   end
  end
  term.setBackgroundColor(colors.black)
+ term.setTextColor(colors.white)
 end
 local function wrapText(value,width)
  local lines={}
@@ -118,8 +121,8 @@ local function wrapText(value,width)
  end
  return lines
 end
-local function feed(UI,Net,state)
- local r,err=wait(Net,state)
+local function feed(UI,Net,state,eventName)
+ local r,err=wait(Net,state,eventName)
  if not r or not r.ok then note(UI,"FEED UNAVAILABLE",err or (r and r.message)); return end
  local posts=state.socialPosts or {}
  local index=1
@@ -135,6 +138,9 @@ local function feed(UI,Net,state)
    while not finished do
     -- Redraw the whole screen on every step so previous text cannot remain underneath.
     local w,h=UI.frame("SOCIAL FEED","POST "..index.."/"..math.max(1,#posts))
+    -- Clear the complete content area before drawing this text segment.
+    term.setBackgroundColor(colors.black)
+    for yy=3,h do term.setCursorPos(1,yy); write(string.rep(" ",w)) end
     UI.label(2,4,tostring(p.author or "Player").."  #"..tostring(p.id),colors.cyan)
     local textY=5
     if p.image or p.drawing then preview(p.image,p.drawing,2,5); textY=12 end
@@ -165,11 +171,11 @@ local function feed(UI,Net,state)
       return
      end
     elseif type(a)=="string" and a:sub(1,5)=="like:" then
-     local rr=send(Net,state,"social_like",{id=tonumber(a:sub(6))})
+     local rr=send(Net,state,"social_like",{id=tonumber(a:sub(6))},eventName)
      if rr and rr.posts then posts=rr.posts end
      p=posts[index] or p
     elseif type(a)=="string" and a:sub(1,7)=="delete:" then
-     local rr=send(Net,state,"social_delete",{id=tonumber(a:sub(8))})
+     local rr=send(Net,state,"social_delete",{id=tonumber(a:sub(8))},eventName)
      if rr and rr.posts then posts=rr.posts end
      index=math.min(index,#posts)
      finished=true
@@ -184,7 +190,7 @@ local function feed(UI,Net,state)
   end
  end
 end
-function S.run(UI,Net,state,allowDraw)
+function S.run(UI,Net,state,allowDraw,eventName)
  while true do
   local w,h=UI.frame("CRYSTAL SOCIAL","COMMUNITY")
   UI.label(2,4,"Share ideas, moments and drawings with your server.",colors.lightGray)
@@ -194,8 +200,8 @@ function S.run(UI,Net,state,allowDraw)
    UI.button(math.max(2,w-14),h-2,12,"BACK","back",colors.gray,1)
   })
   if a=="back" then return
-  elseif a=="feed" then feed(UI,Net,state)
-  elseif a=="create" then create(UI,Net,state,allowDraw) end
+  elseif a=="feed" then feed(UI,Net,state,eventName)
+  elseif a=="create" then create(UI,Net,state,allowDraw,eventName) end
  end
 end
 return S
