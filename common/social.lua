@@ -43,10 +43,10 @@ local function draw(UI)
    buttons[#buttons+1]=UI.button(2+(c-1)*3,5,3," "..c,"color:"..c,col,1)
   end
   local cw=math.max(2,math.min(4,math.floor((w-4)/8)))
-  local x0=2; local y0=8
+  local x0=2; local y0=7
   for y=1,6 do for x=1,8 do
    local idx=(y-1)*8+x
-   buttons[#buttons+1]=UI.button(x0+(x-1)*cw,y0+(y-1)*2,cw," ","pixel:"..idx,palette[pixels[idx]],2)
+   buttons[#buttons+1]=UI.button(x0+(x-1)*cw,y0+(y-1),cw," ","pixel:"..idx,palette[pixels[idx]],1)
   end end
   buttons[#buttons+1]=UI.button(2,h-2,10,"CLEAR","clear",colors.red,1)
   buttons[#buttons+1]=UI.button(14,h-2,10,"USE IMAGE","done",colors.green,1)
