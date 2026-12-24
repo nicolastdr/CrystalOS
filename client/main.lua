@@ -336,7 +336,8 @@ local function appDrawer()
   end
   buttons[#buttons+1]=UI.button(2,h-2,14,"APP STORE","store",colors.purple,2)
   buttons[#buttons+1]=UI.button(18,h-2,12,"MARKET","market",colors.green,2)
-  buttons[#buttons+1]=UI.button(math.max(32,w-12),h-2,10,"BACK","back",colors.gray,2)
+  buttons[#buttons+1]=UI.button(32,h-2,12,"SOCIAL","social",colors.pink,2)
+  buttons[#buttons+1]=UI.button(math.max(45,w-12),h-2,10,"BACK","back",colors.gray,2)
   local a=UI.click(buttons)
   if a=="back" then return
   elseif a=="market" then
