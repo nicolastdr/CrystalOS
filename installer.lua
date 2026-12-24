@@ -1,5 +1,5 @@
--- Crystal OS installer and updater 0.9.34
-local VERSION="0.9.34"
+-- Crystal OS installer and updater 0.9.35
+local VERSION="0.9.35"
 local BASE="https://raw.githubusercontent.com/nicolastdr/CrystalOS/main/"
 local ROOT="/CrystalOS"
 local args={...}
@@ -32,7 +32,7 @@ end
 
 local function choose()
  local w=term.getSize()
- local modes={{"CLIENT","client",colors.blue},{"SERVER","server",colors.orange},{"BANK","bank",colors.green},{"MOBILE","mobile",colors.purple},{"SCREEN MODE","screen",colors.cyan}}
+ local modes={{"CLIENT","client",colors.blue},{"SERVER","server",colors.orange},{"MOBILE","mobile",colors.purple},{"SCREEN MODE","screen",colors.cyan}}
  while true do
   term.setBackgroundColor(colors.black); term.clear()
   term.setCursorPos(2,2); term.setTextColor(colors.cyan); write("CRYSTAL OS "..VERSION)
@@ -66,7 +66,7 @@ end
 
 local profile=readProfile()
 local role
-local validProfile=profile and (profile.role=="client" or profile.role=="server" or profile.role=="mobile" or profile.role=="screen" or profile.role=="bank")
+local validProfile=profile and (profile.role=="client" or profile.role=="server" or profile.role=="mobile" or profile.role=="screen")
 
 -- A clean computer has no profile yet: --update must become first-time setup.
 if updateOnly and not validProfile then
@@ -110,7 +110,6 @@ local ok,err=pcall(function()
   return path:match("^common/") or path:match("^apps/")
    or (role=="client" and path:match("^client/"))
    or (role=="server" and path:match("^server/"))
-   or (role=="bank" and path:match("^bank/"))
    or (role=="mobile" and (path:match("^mobile/") or path=="client/runtime.lua" or path=="client/messenger.lua"))
    or (role=="screen" and (path:match("^screen/") or path=="client/runtime.lua"))
    or (role=="server" and path:match("^app_repository/"))
