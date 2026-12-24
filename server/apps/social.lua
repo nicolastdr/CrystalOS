@@ -15,7 +15,7 @@ function S.handle(id,kind,data,ctx)
   local out={}
   for i=#social.posts,math.max(1,#social.posts-49),-1 do
    local p=social.posts[i]
-   out[#out+1]={id=p.id,author=p.author,authorId=p.authorId,text=p.text,image=p.image,stamp=p.stamp,likes=p.likes or 0,liked=type(p.likedBy)=="table" and p.likedBy[tostring(id)]==true or false}
+   out[#out+1]={id=p.id,author=p.author,authorId=p.authorId,text=p.text,image=p.image,drawing=p.drawing,stamp=p.stamp,likes=p.likes or 0,liked=type(p.likedBy)=="table" and p.likedBy[tostring(id)]==true or false}
   end
   return out
  end
