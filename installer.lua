@@ -98,14 +98,11 @@ local ok,err=pcall(function()
  term.setCursorPos(2,4); term.setTextColor(colors.white)
  write("Previous version: "..oldVersion)
 
- writeFile(ROOT.."/install_backup_info.txt","Previous version: "..oldVersion.."
-Upgrade: "..VERSION.."
-")
+ writeFile(ROOT.."/install_backup_info.txt","Previous version: "..oldVersion.."\nUpgrade: "..VERSION.."\n")
  local manifest=fetch("manifest.txt")
  local paths={}
  local first=true
- for line in manifest:gmatch("[^\r
-]+") do
+ for line in manifest:gmatch("[^\r\n]+") do
   if first then first=false else paths[#paths+1]=line end
  end
 
