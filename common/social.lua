@@ -162,7 +162,7 @@ local function feed(UI,Net,state)
       index=index+1
       finished=true
      else
-      finished=true
+      return
      end
     elseif type(a)=="string" and a:sub(1,5)=="like:" then
      local rr=send(Net,state,"social_like",{id=tonumber(a:sub(6))})
