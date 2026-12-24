@@ -2,6 +2,7 @@ local UI=dofile("/CrystalOS/common/ui.lua")
 pcall(function() dofile("/CrystalOS/common/audio.lua").system("boot") end)
 local Store=dofile("/CrystalOS/common/storage.lua")
 local Net=dofile("/CrystalOS/common/network.lua")
+local Social=dofile("/CrystalOS/common/social.lua")
 local profile=Store.load("/CrystalOS/profile.dat",{role="mobile",version="0.6.0"})
 local state=Store.load("/CrystalOS/client.dat",{name=os.getComputerLabel() or ("Phone "..os.getComputerID()),serverId=nil,approved=false,credits=0,blocked=true})
 local modem=Net.open()
@@ -46,7 +47,7 @@ local function netLoop()
       state.blocked=msg.data.blocked==true or not approved or credits<=0
       lastStatus=os.clock(); save()
      end
-    elseif msg.kind=="chat_history" or msg.kind=="chat_message" or msg.kind=="chat_groups" or msg.kind=="chat_contacts" or msg.kind=="chat_error" or msg.kind=="chat_ack" then
+    elseif msg.kind=="chat_history" or msg.kind=="chat_message" or msg.kind=="chat_groups" or msg.kind=="chat_contacts" or msg.kind=="chat_error" or msg.kind=="chat_ack" or msg.kind=="social_reply" then
      os.queueEvent("crystal_app_message",msg.kind,msg.data or {})
     end
    end
@@ -135,16 +136,18 @@ local function runPhone()
   buttons[#buttons+1]=UI.button(2,9,math.max(10,w-3),"MY APPS","apps",colors.blue,2)
   buttons[#buttons+1]=UI.button(2,11,math.max(10,w-3),"CHAT","chat",colors.teal,2)
   buttons[#buttons+1]=UI.button(2,13,math.max(10,w-3),"SYSTEM INFO","info",colors.purple,2)
+  buttons[#buttons+1]=UI.button(2,15,math.max(10,w-3),"CRYSTAL SOCIAL","social",colors.pink,2)
   buttons[#buttons+1]=UI.button(2,h-2,math.min(12,w-3),"POWER","power",colors.red,1)
   local action=UI.click(buttons)
   if action=="reconnect" then
    state.serverId=nil; state.approved=false; state.blocked=true; approved=false; credits=0; lastStatus=0
    modem=Net.open(); lastHello=0; hello(); lastHello=os.clock(); save()
   elseif action=="power" then clockScreen()
-  elseif action=="apps" or action=="chat" then
+  elseif action=="apps" or action=="chat" or action=="social" then
    if state.blocked or not state.approved or lastStatus==0 or os.clock()-lastStatus>3 then
     waitAction("ACCESS BLOCKED","SERVER",{"This phone needs server authorization."},{UI.button(2,h-2,12,"BACK","back",colors.gray,1)})
    elseif action=="apps" then apps()
+   elseif action=="social" then Social.run(UI,Net,state,true)
    else
     local Messenger=dofile("/CrystalOS/client/messenger.lua")
     Messenger.run(state,waitAppMessage); save()
