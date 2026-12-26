@@ -3,6 +3,7 @@ local Graphics=dofile("/CrystalOS/common/graphics.lua")
 local Store=dofile("/CrystalOS/common/storage.lua")
 local Net=dofile("/CrystalOS/common/network.lua")
 local Market=dofile("/CrystalOS/screen/market.lua")
+local Bank=dofile("/CrystalOS/common/bank.lua")
 local Social=dofile("/CrystalOS/common/social.lua")
 local profile=Store.load("/CrystalOS/profile.dat",{role="screen",version="0.9.16"})
 local visual=Store.load("/CrystalOS/visual.dat",{enabled=true,animation="intense",theme="hybrid",density="comfortable",windowMode="hybrid"})
@@ -111,7 +112,7 @@ local function netLoop()
      state.blocked=msg.data.blocked==true or not state.approved or state.credits<=0
      lastStatus=os.clock(); save()
      notify("Server status",state.blocked and "Access is blocked." or "Access authorized.")
-    elseif msg.kind=="app_catalog" or msg.kind=="app_error" or msg.kind=="store_reply" or msg.kind=="market_reply" or msg.kind=="social_reply" then
+    elseif msg.kind=="app_catalog" or msg.kind=="app_error" or msg.kind=="store_reply" or msg.kind=="market_reply" or msg.kind=="social_reply" or msg.kind=="bank_reply" then
      os.queueEvent("screen_net_message",msg.kind,msg.data or {})
     end
    end
@@ -481,7 +482,7 @@ local function runInstalled(id)
  if not ok then message("APP ERROR",{tostring(err)}) end
 end
 local function workspace()
- local apps={{"FILES","files",colors.blue},{"CALCULATOR","calc",colors.teal},{"NOTES","notes",colors.green},{"CLOCK","clock",colors.purple},{"SYSTEM INFO","info",colors.cyan},{"NETWORK","network",colors.orange},{"NOTIFICATIONS","alerts",colors.yellow},{"TASK MANAGER","tasks",colors.gray},{"SETTINGS","settings",colors.blue},{"APP STORE","store",colors.purple},{"MARKET","market",colors.green},{"SOCIAL","social",colors.pink},{"MY APPS","myapps",colors.green}}
+ local apps={{"FILES","files",colors.blue},{"CALCULATOR","calc",colors.teal},{"NOTES","notes",colors.green},{"CLOCK","clock",colors.purple},{"SYSTEM INFO","info",colors.cyan},{"NETWORK","network",colors.orange},{"NOTIFICATIONS","alerts",colors.yellow},{"TASK MANAGER","tasks",colors.gray},{"SETTINGS","settings",colors.blue},{"APP STORE","store",colors.purple},{"MARKET","market",colors.green},{"SOCIAL","social",colors.pink},{"BANK","bank",colors.yellow},{"MY APPS","myapps",colors.green}}
  local page=1
  while true do
   local w,h=UI.frame("CRYSTAL WORKSPACE","ALL TOOLS")
@@ -514,6 +515,7 @@ local function workspace()
   elseif a=="store" then appStore()
   elseif a=="market" and accessOK() then Market.run(UI,Net,state,keyboard)
   elseif a=="social" and accessOK() then Social.run(UI,Net,state,false,"screen_net_message")
+   elseif a=="bank" and accessOK() then Bank.run(UI,Net,state,"screen_net_message",keyboard)
   elseif a=="myapps" then
    local list=installedApps(); local ap=1
    while true do
