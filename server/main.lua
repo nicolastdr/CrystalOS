@@ -1,12 +1,14 @@
 local UI=dofile("/CrystalOS/common/ui.lua")
 pcall(function() dofile("/CrystalOS/common/audio.lua").system("boot") end)
 local Store=dofile("/CrystalOS/common/storage.lua")
+local BankService=dofile("/CrystalOS/server/apps/bank.lua")
 local Net=dofile("/CrystalOS/common/network.lua")
 local db=Store.load("/CrystalOS/server.dat",{devices={},billing={mode="time",timeRate=1,usageRate=1,planCredits=100,planPeriod="daily"}})
 db.devices=db.devices or {}; db.billing=db.billing or {}
+BankService.ensure(db)
 local defaults={mode="time",timeRate=1,usageRate=1,planCredits=100,planPeriod="daily"}
 for k,v in pairs(defaults) do if db.billing[k]==nil then db.billing[k]=v end end
-local modem=Net.open(); local online={}; local idle={}; local screen="home"; local selected=nil; local page=1
+local modem=Net.open(); local online={}; local idle={}; local screen="home"; local selected=nil; local selectedAccount=nil; local page=1
 local APPROOT="/CrystalOS/app_repository"
 local transfers={}
 local save,find
@@ -122,7 +124,7 @@ local function ensureCode(d)
  return nil
 end
 local function sendStatus(d)
- if modem then Net.send(d.id,"status",{approved=d.approved==true,credits=d.credits or 0,wallet=tonumber(d.wallet) or 0,blocked=not d.approved or (d.credits or 0)<=0,code=ensureCode(d)}) end
+ if modem then Net.send(d.id,"status",{approved=d.approved==true,credits=d.credits or 0,wallet=BankService.balance(db,d),blocked=not d.approved or (d.credits or 0)<=0,code=ensureCode(d)}) end
 end
 local function findCode(code)
  local id=db.codes[tostring(code or "")]; return id and find(id) or nil
@@ -183,7 +185,7 @@ end
 local function marketRequest(id,kind,data)
  local buyer=find(id)
  if not buyer or not buyer.approved or (tonumber(buyer.credits) or 0)<=0 then marketReply(id,false,"Computer is not authorized."); return end
- buyer.wallet=tonumber(buyer.wallet) or 0
+ buyer.wallet=BankService.balance(db,buyer)
  if kind=="market_sync" then
   marketReply(id,true,"Market updated.",{wallet=buyer.wallet,listings=marketListings(),name=buyer.name})
  elseif kind=="market_create" then
@@ -207,7 +209,7 @@ local function marketRequest(id,kind,data)
   local seller=find(listing.seller); local price=tonumber(listing.price) or 0
   if not seller then marketReply(id,false,"Seller account no longer exists."); return end
   if buyer.wallet<price then marketReply(id,false,"Insufficient balance. Your wallet has "..buyer.wallet.."."); return end
-  buyer.wallet=buyer.wallet-price; seller.wallet=(tonumber(seller.wallet) or 0)+price
+  buyer.wallet=buyer.wallet-price; BankService.setBalance(db,buyer,buyer.wallet); BankService.setBalance(db,seller,BankService.balance(db,seller)+price); seller.wallet=BankService.balance(db,seller)
   listing.stock=listing.stock-1; if listing.stock<=0 then listing.active=false end
   economyLog("purchase",buyer.name,seller.name,price,"Product: "..listing.title)
   save(); sendStatus(buyer); sendStatus(seller)
@@ -236,6 +238,7 @@ local function network(id,kind,data)
   ChatService.handle(id,kind,data,context)
   return
  end
+ if kind:match("^bank_") then BankService.handle(db,id,kind,data,{findDevice=find,send=function(target,k,p) Net.send(target,k,p) end,save=save}); return end
  if kind:match("^market_") then marketRequest(id,kind,data); return end
  if kind:match("^social_") then
   local Social=dofile("/CrystalOS/server/apps/social.lua")
@@ -355,15 +358,41 @@ local function draw()
   buttons[#buttons+1]=UI.button(30,h-3,12,"MESSAGES","messages",colors.teal)
   buttons[#buttons+1]=UI.button(44,h-3,12,"ECONOMY","economy",colors.green)
  elseif screen=="economy" then
-  UI.label(2,4,"PLAYER WALLETS / SERVER TREASURY",colors.cyan)
-  UI.label(2,5,"VAULT RECORD: "..string.format("%.2f",db.economy.vault),colors.yellow)
+  UI.label(2,4,"BANK ACCOUNTS / SERVER TREASURY",colors.cyan)
+  UI.label(2,5,"VAULT: $"..string.format("%.2f",db.economy.vault).." | CDI: "..string.format("%.2f",db.bank.cdiRate).."%",colors.yellow)
+  local rows={}
+  for _,a in ipairs(BankService.accounts(db,os.epoch("utc"))) do rows[#rows+1]={kind="account",id=a.id,name=a.name,balance=a.balance,devices=a.devices} end
+  for _,d in ipairs(db.devices) do
+   if not BankService.accountFor(db,d) and (tonumber(d.wallet) or 0)>0 then
+    rows[#rows+1]={kind="legacy",id=d.id,name=d.name,balance=tonumber(d.wallet) or 0}
+   end
+  end
+  table.sort(rows,function(a,b) return tostring(a.name):lower()<tostring(b.name):lower() end)
   local per=math.max(1,math.min(5,math.floor((h-10)/2))); local start=(page-1)*per+1
-  for i=start,math.min(#db.devices,start+per-1) do local d=db.devices[i]; local y=7+(i-start)*2
-   UI.label(2,y,d.name.."  #"..d.id.."  $"..string.format("%.2f",tonumber(d.wallet) or 0),colors.white)
-   buttons[#buttons+1]=UI.button(math.max(2,w-14),y,12,"MANAGE","wallet:"..d.id,colors.blue,1)
+  for i=start,math.min(#rows,start+per-1) do local row=rows[i]; local y=7+(i-start)*2
+   local label=(row.kind=="account" and "ACCOUNT "..row.id or "LEGACY #"..row.id)
+   UI.label(2,y,row.name.."  "..label.."  $"..string.format("%.2f",tonumber(row.balance) or 0),colors.white)
+   buttons[#buttons+1]=UI.button(math.max(2,w-14),y,12,"MANAGE",row.kind=="account" and ("bankacc:"..row.id) or ("wallet:"..row.id),colors.blue,1)
   end
   buttons[#buttons+1]=UI.button(2,h-3,10,"PREV","prev",colors.gray,1)
   buttons[#buttons+1]=UI.button(14,h-3,10,"NEXT","next",colors.gray,1)
+  buttons[#buttons+1]=UI.button(27,h-3,12,"CDI RATE","cdi",colors.yellow,1)
+  buttons[#buttons+1]=UI.button(math.max(2,w-13),h-3,12,"BACK","back",colors.gray,1)
+ elseif screen=="bankaccount" then
+  local a=db.bank.accounts[tostring(selectedAccount or "")]
+  if not a then screen="economy"; return draw() end
+  UI.label(2,4,a.name.."  /  ACCOUNT "..a.id,colors.cyan)
+  UI.label(2,6,"AVAILABLE: $"..string.format("%.2f",tonumber(a.balance) or 0),colors.yellow)
+  UI.label(2,8,"LINKED COMPUTERS:",colors.lightBlue)
+  local y=9
+  for id,name in pairs(a.devices or {}) do
+   if y<h-7 then UI.label(3,y,tostring(name).."  #"..tostring(id),colors.lightGray); y=y+1 end
+  end
+  UI.label(2,math.min(h-6,y+1),"SAVINGS GOALS: "..tostring(#(a.savings or {})),colors.lightGray)
+  buttons[#buttons+1]=UI.button(2,h-3,16,"DEPOSIT CASH","bankcashin",colors.green,1)
+  buttons[#buttons+1]=UI.button(19,h-3,16,"GRANT MONEY","bankgrant",colors.blue,1)
+  buttons[#buttons+1]=UI.button(36,h-3,16,"WITHDRAW","bankcashout",colors.red,1)
+  buttons[#buttons+1]=UI.button(53,h-3,16,"SET BALANCE","bankwalletset",colors.orange,1)
   buttons[#buttons+1]=UI.button(math.max(2,w-13),h-3,12,"BACK","back",colors.gray,1)
  elseif screen=="walletplayer" then
   local d=selectedDevice()
@@ -440,11 +469,13 @@ while true do
   if action=="prev" then page=math.max(1,page-1)
   elseif action=="next" then page=page+1
   elseif action=="save" then save()
-  elseif action=="back" then screen=(screen=="billing" and "device") or (screen=="walletplayer" and "economy") or "home"
+  elseif action=="back" then screen=(screen=="billing" and "device") or ((screen=="walletplayer" or screen=="bankaccount") and "economy") or "home"
   elseif action=="billing" then screen="billing"
   elseif action=="apps" then screen="apps"
   elseif action=="messages" then screen="messages"
   elseif action=="economy" then screen="economy"; page=1
+  elseif action=="cdi" then db.bank.cdiRate=math.max(0,tonumber(UI.ask("Annual CDI rate (%)",db.bank.cdiRate)) or db.bank.cdiRate); save()
+  elseif type(action)=="string" and action:match("^bankacc:") then selectedAccount=action:sub(8); screen="bankaccount"
   elseif type(action)=="string" and action:match("^wallet:") then selected=tonumber(action:sub(8)); screen="walletplayer"
   elseif action=="clearmessages" then db.ownerMessages={}; save()
   elseif type(action)=="string" and action:match("^reply:") then
@@ -472,6 +503,22 @@ while true do
       end
      else UI.frame("INSERT A DISK","NO DISK DRIVE FOUND") end
      sleep(1)
+    end
+   end
+  elseif action=="bankcashin" or action=="bankgrant" or action=="bankcashout" or action=="bankwalletset" then
+   local a=db.bank.accounts[tostring(selectedAccount or "")]
+   if a then
+    local amount=tonumber(UI.ask("Amount",10))
+    if amount and amount>0 and amount<=100000000 then
+     if action=="bankcashin" then
+      amount=math.min(amount,100000000-db.economy.vault)
+      db.economy.vault=db.economy.vault+amount; a.balance=(tonumber(a.balance) or 0)+amount
+      economyLog("cash deposit",a.name,"VAULT",amount,"Physical cash received and secured")
+     elseif action=="bankgrant" then a.balance=(tonumber(a.balance) or 0)+amount; economyLog("grant","SERVER",a.name,amount,"Administrator grant")
+     elseif action=="bankcashout" then amount=math.min(amount,tonumber(a.balance) or 0,db.economy.vault); a.balance=(tonumber(a.balance) or 0)-amount; db.economy.vault=db.economy.vault-amount; economyLog("cash withdrawal",a.name,"VAULT",amount,"Physical cash paid out")
+     else a.balance=amount; economyLog("balance set","SERVER",a.name,amount,"Administrator set balance") end
+     for id in pairs(a.devices or {}) do local d=find(tonumber(id)); if d then sendStatus(d) end end
+     save()
     end
    end
   elseif action=="cashin" or action=="grant" or action=="cashout" or action=="walletset" then
