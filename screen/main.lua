@@ -272,18 +272,204 @@ local function fileBrowser()
  end
 end
 local function notesApp()
- local path=fs.combine(USER,"notes.txt")
- if not fs.exists(path) then local f=fs.open(path,"w"); if f then f.write("CRYSTAL OS NOTES\n"); f.close() end end
+ local dbPath=fs.combine(USER,"notes.dat")
+ local legacyPath=fs.combine(USER,"notes.txt")
+ local db=Store.load(dbPath,{version=1,notes={},nextId=1,legacyImported=false})
+ if type(db.notes)~="table" then db.notes={} end
+ db.nextId=tonumber(db.nextId) or 1
+ local function persist() Store.save(dbPath,db) end
+ local function readLegacy()
+  if db.legacyImported then return end
+  db.legacyImported=true
+  if fs.exists(legacyPath) then
+   local f=fs.open(legacyPath,"r")
+   local raw=f and f.readAll() or ""
+   if f then f.close() end
+   raw=raw:gsub("^CRYSTAL OS NOTES\n?","")
+   if raw:gsub("%s","")~="" then
+    db.notes[#db.notes+1]={id=db.nextId,title="Notas antigas",kind="text",body=raw,tags={},links={}}
+    db.nextId=db.nextId+1
+   end
+  end
+  persist()
+ end
+ readLegacy()
+ local function findNote(id)
+  for i,n in ipairs(db.notes) do if n.id==id then return n,i end end
+ end
+ local function editText(initial)
+  local value=tostring(initial or "")
+  while true do
+   local w,h=UI.frame("TEXT NOTE","ENTER = NEW LINE | SAVE = FINISH")
+   UI.label(2,4,"Write your note below. Use ENTER for a new line.",colors.cyan)
+   local lines={}
+   for line in (value.."\n"):gmatch("(.-)\n") do lines[#lines+1]=line end
+   local visible=math.max(2,h-17)
+   local first=math.max(1,#lines-visible+1)
+   for i=first,#lines do
+    local y=6+i-first
+    UI.label(2,y,lines[i]=="" and " " or lines[i],colors.white)
+   end
+   local keys={"1234567890","qwertyuiop","asdfghjkl","zxcvbnm"}
+   local buttons={}
+   local top=math.max(7,h-11)
+   for row,line in ipairs(keys) do
+    local gap=1; local bw=math.max(1,math.floor((w-4-(#line-1)*gap)/#line))
+    local total=#line*bw+(#line-1)*gap
+    local x=math.max(2,math.floor((w-total)/2)+1)
+    for i=1,#line do
+     local ch=line:sub(i,i)
+     buttons[#buttons+1]=UI.button(x+(i-1)*(bw+gap),top+row-1,bw,ch,"char:"..ch,colors.blue,1)
+    end
+   end
+   local by=math.min(h-5,top+4)
+   buttons[#buttons+1]=UI.button(2,by,8,"SPACE","space",colors.gray,1)
+   buttons[#buttons+1]=UI.button(11,by,10,"BACKSPACE","delete",colors.orange,1)
+   buttons[#buttons+1]=UI.button(22,by,8,"ENTER","newline",colors.teal,1)
+   buttons[#buttons+1]=UI.button(2,h-2,12,"CANCEL","cancel",colors.gray,1)
+   buttons[#buttons+1]=UI.button(math.max(16,w-13),h-2,12,"SAVE","save",colors.green,1)
+   local a=UI.click(buttons)
+   if a=="cancel" then return nil
+   elseif a=="save" then return value
+   elseif a=="space" then value=value.." "
+   elseif a=="newline" then value=value.."\n"
+   elseif a=="delete" then value=value:sub(1,-2)
+   elseif type(a)=="string" and a:sub(1,5)=="char:" then value=value..a:sub(6) end
+  end
+ end
+ local function drawMap(note)
+  note.tags=note.tags or {}; note.links=note.links or {}
+  local connect=false; local moving=nil; local selected=nil; local messageText="Tap a tag to select it."
+  while true do
+   local w,h=UI.frame(note.title,"MIND MAP")
+   -- Draw simple orthogonal connections first, then draw the tag blocks over them.
+   for _,link in ipairs(note.links) do
+    local from,to
+    for _,tag in ipairs(note.tags) do
+     if tag.id==link.from then from=tag elseif tag.id==link.to then to=tag end
+    end
+    if from and to then
+     local x1=from.x+math.floor(from.w/2); local y1=from.y
+     local x2=to.x+math.floor(to.w/2); local y2=to.y
+     local mid=math.floor((x1+x2)/2)
+     if y1==y2 then
+      for x=math.min(x1,x2),math.max(x1,x2) do term.setCursorPos(x,y1); term.setTextColor(colors.lightGray); write("-") end
+     else
+      for x=math.min(x1,mid),math.max(x1,mid) do term.setCursorPos(x,y1); term.setTextColor(colors.lightGray); write("-") end
+      for y=math.min(y1,y2),math.max(y1,y2) do term.setCursorPos(mid,y); term.setTextColor(colors.lightGray); write("|") end
+      for x=math.min(mid,x2),math.max(mid,x2) do term.setCursorPos(x,y2); term.setTextColor(colors.lightGray); write("-") end
+     end
+    end
+   end
+   local buttons={}
+   for _,tag in ipairs(note.tags) do
+    local color=tag.color or colors.lightBlue
+    local label=tag.name or "Tag"
+    buttons[#buttons+1]=UI.button(tag.x,tag.y,tag.w or 14,label,"tag:"..tag.id,selected==tag.id and colors.yellow or color,2)
+    if tag.subtitle and tag.subtitle~="" then UI.label(tag.x,tag.y+2,tag.subtitle,colors.lightGray) end
+   end
+   UI.label(2,4,messageText,colors.cyan)
+   if connect then UI.label(2,5,"CONNECT: select two tags",colors.yellow)
+   elseif moving then UI.label(2,5,"MOVE: tap a destination on the canvas",colors.orange) end
+   local by=h-3
+   buttons[#buttons+1]=UI.button(2,by,9,"ADD TAG","add",colors.green,1)
+   buttons[#buttons+1]=UI.button(12,by,10,connect and "CANCEL LINK" or "CONNECT","connect",connect and colors.orange or colors.teal,1)
+   buttons[#buttons+1]=UI.button(23,by,8,"MOVE","move",colors.purple,1)
+   buttons[#buttons+1]=UI.button(32,by,9,"DELETE","delete",colors.red,1)
+   buttons[#buttons+1]=UI.button(math.max(2,w-12),by,10,"DONE","done",colors.gray,1)
+   local e,a,b,c=os.pullEvent()
+   if e=="monitor_touch" or e=="mouse_click" then
+    local x,y=b,c
+    local action=UI.hit(buttons,x,y)
+    if action=="done" then return
+    elseif action=="add" then
+     local name=keyboard("Tag name","New tag")
+     if name and name~="" then
+      local subtitle=keyboard("Subtitle (optional)","")
+      local palette={colors.pink,colors.lightBlue,colors.lightPurple,colors.lightGray,colors.lime,colors.yellow,colors.orange,colors.cyan,colors.magenta}
+      local color=palette[math.random(1,#palette)]
+      local tagW=math.max(10,math.min(16,#name+4))
+      local nx=math.max(2,math.floor((w-tagW)/2))
+      local ny=math.max(7,math.min(h-8,7+#note.tags*3))
+      note.tags[#note.tags+1]={id=#note.tags+1,name=name,subtitle=subtitle or "",x=nx,y=ny,w=tagW,color=color}
+      persist(); messageText="Tag added."
+     end
+    elseif action=="connect" then connect=not connect; moving=nil; selected=nil; messageText=connect and "Select the first tag, then the second." or "Connection mode cancelled."
+    elseif action=="move" then
+     if selected then moving=selected; connect=false; messageText="Tap the new position for the selected tag."
+     else messageText="Select a tag first, then press MOVE." end
+    elseif action=="delete" then
+     if selected then
+      for i,t in ipairs(note.tags) do if t.id==selected then table.remove(note.tags,i); break end end
+      for i=#note.links,1,-1 do if note.links[i].from==selected or note.links[i].to==selected then table.remove(note.links,i) end end
+      selected=nil; moving=nil; persist(); messageText="Tag deleted."
+     else messageText="Select a tag first." end
+    elseif type(action)=="string" and action:sub(1,4)=="tag:" then
+     local id=tonumber(action:sub(5)); selected=id
+     if moving then
+      for _,tag in ipairs(note.tags) do if tag.id==moving then
+       tag.x=math.max(2,math.min(w-(tag.w or 14),x-math.floor((tag.w or 14)/2)))
+       tag.y=math.max(7,math.min(h-8,y))
+       break
+      end end
+      moving=nil; persist(); messageText="Tag moved."
+     elseif connect then
+      if not note.pendingLink then note.pendingLink=id; messageText="First tag selected. Now select another."
+      elseif note.pendingLink~=id then
+       local duplicate=false
+       for _,link in ipairs(note.links) do if (link.from==note.pendingLink and link.to==id) or (link.from==id and link.to==note.pendingLink) then duplicate=true end end
+       if not duplicate then note.links[#note.links+1]={from=note.pendingLink,to=id}; persist() end
+       note.pendingLink=nil; connect=false; messageText=duplicate and "Those tags are already connected." or "Tags connected."
+      end
+     else messageText="Selected: "..tostring((findNote(id) and "tag" or "tag"))..". Press MOVE or DELETE." end
+    elseif moving and x>=2 and x<=w-2 and y>=6 and y<=h-5 then
+     for _,tag in ipairs(note.tags) do if tag.id==moving then
+      tag.x=math.max(2,math.min(w-(tag.w or 14),x-math.floor((tag.w or 14)/2)))
+      tag.y=math.max(7,math.min(h-8,y))
+      break
+     end end
+     moving=nil; persist(); messageText="Tag moved."
+    end
+   end
+  end
+ end
  while true do
   local w,h=UI.frame("NOTES","PERSONAL")
-  local f=fs.open(path,"r"); local raw=f and f.readAll() or ""; if f then f.close() end
-  UI.label(2,4,"Saved notes: "..#raw.." characters",colors.cyan)
-  local y=6
-  for line in raw:gmatch("[^\n]+") do if y>h-5 then break end; UI.label(2,y,line); y=y+1 end
-  local a=UI.click({UI.button(2,h-4,14,"ADD LINE","add",colors.green,1),UI.button(18,h-4,14,"CLEAR NOTES","clear",colors.red,1),UI.button(2,h-2,12,"BACK","back",colors.gray,1)})
+  local buttons={}
+  UI.label(2,4,"Your notes are saved as separate cards.",colors.cyan)
+  local per=math.max(1,math.min(6,math.floor((h-10)/2)))
+  local pages=math.max(1,math.ceil(#db.notes/per))
+  local page=1
+  for i=1,math.min(#db.notes,per) do
+   local note=db.notes[i]; local y=6+(i-1)*2
+   local kind=note.kind=="map" and "MIND MAP" or "TEXT"
+   buttons[#buttons+1]=UI.button(2,y,math.max(12,w-18),note.title.."  ["..kind.."]","open:"..note.id,colors.blue,1)
+  end
+  buttons[#buttons+1]=UI.button(math.max(2,w-12),4,10,"+ NEW","+new",colors.green,1)
+  buttons[#buttons+1]=UI.button(2,h-2,10,"BACK","back",colors.gray,1)
+  local a=UI.click(buttons)
   if a=="back" then return
-  elseif a=="add" then local line=keyboard("Note text",""); if line and line~="" then local out=fs.open(path,"a"); if out then out.writeLine(line); out.close() end end
-  elseif a=="clear" then local out=fs.open(path,"w"); if out then out.write("CRYSTAL OS NOTES\n"); out.close() end end
+  elseif a=="+new" then
+   local title=keyboard("Note title","New note")
+   if title and title~="" then
+    local kind=UI.click({UI.button(2,7,math.max(12,w-4),"TEXT NOTE","text",colors.blue,2),UI.button(2,11,math.max(12,w-4),"MIND MAP","map",colors.purple,2),UI.button(2,h-2,10,"CANCEL","cancel",colors.gray,1)})
+    if kind=="text" or kind=="map" then
+     local note={id=db.nextId,title=title,kind=kind,body="",tags={},links={}}
+     db.nextId=db.nextId+1; db.notes[#db.notes+1]=note; persist()
+     if kind=="text" then local body=editText(""); if body~=nil then note.body=body; persist() else table.remove(db.notes,#db.notes); persist() end
+     else drawMap(note) end
+    end
+   end
+  elseif type(a)=="string" and a:sub(1,5)=="open:" then
+   local id=tonumber(a:sub(6)); local note,index=findNote(id)
+   if note then
+    if note.kind=="map" then drawMap(note)
+    else
+     local body=editText(note.body)
+     if body~=nil then note.body=body; persist() end
+    end
+   end
+  end
  end
 end
 local function calculator()
