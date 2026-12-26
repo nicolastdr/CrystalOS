@@ -388,7 +388,10 @@ local function draw()
   for id,name in pairs(a.devices or {}) do
    if y<h-7 then UI.label(3,y,tostring(name).."  #"..tostring(id),colors.lightGray); y=y+1 end
   end
-  UI.label(2,math.min(h-6,y+1),"SAVINGS GOALS: "..tostring(#(a.savings or {})),colors.lightGray)
+  if y<h-7 then UI.label(2,y,"SAVINGS GOALS: "..tostring(#(a.savings or {})),colors.lightGray); y=y+1 end
+  for _,saving in ipairs(a.savings or {}) do
+   if y<h-7 then UI.label(3,y,tostring(saving.name).."  $"..string.format("%.2f",tonumber(saving.balance) or 0),colors.lightGray); y=y+1 end
+  end
   buttons[#buttons+1]=UI.button(2,h-5,16,"DEPOSIT CASH","bankcashin",colors.green,1)
   buttons[#buttons+1]=UI.button(19,h-5,16,"GRANT MONEY","bankgrant",colors.blue,1)
   buttons[#buttons+1]=UI.button(2,h-3,16,"WITHDRAW","bankcashout",colors.red,1)
