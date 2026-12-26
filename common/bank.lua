@@ -106,10 +106,14 @@ function M.run(UI,Net,state,eventName,keyboard)
   local active=0
   for _,s in ipairs(account.savings or {}) do if not s.redeemed then active=active+1 end end
   UI.label(2,10,"Locked savings goals: "..active,colors.white)
+  local compact=h<24
+  local y1=compact and 11 or 12
+  local y2=compact and 13 or 15
+  local y3=compact and 15 or 18
   local a=UI.click({
-   UI.button(2,12,22,"CREATE SAVINGS GOAL","create",colors.green,2),
-   UI.button(2,15,22,"MY SAVINGS","savings",colors.blue,2),
-   UI.button(2,18,22,"REFRESH BALANCE","refresh",colors.teal,1),
+   UI.button(2,y1,math.min(22,w-3),"CREATE SAVINGS","create",colors.green,1),
+   UI.button(2,y2,math.min(22,w-3),"MY SAVINGS","savings",colors.blue,1),
+   UI.button(2,y3,math.min(22,w-3),"REFRESH","refresh",colors.teal,1),
    UI.button(math.max(2,w-13),h-2,11,"EXIT","exit",colors.gray,1)
   })
   if a=="exit" then return
