@@ -64,7 +64,12 @@ function B.accountFor(db,d)
  if not d or not d.bankAccount then return nil end
  local a=findAccount(db,d.bankAccount)
  if a then
-  a.devices=a.devices or {}
+  a.id=tostring(a.id or d.bankAccount)
+  a.name=tostring(a.name or d.name or ("Account "..a.id))
+  a.balance=tonumber(a.balance) or 0
+  a.devices=type(a.devices)=="table" and a.devices or {}
+  a.savings=type(a.savings)=="table" and a.savings or {}
+  a.nextSaving=tonumber(a.nextSaving) or 0
   a.devices[tostring(d.id)]=tostring(d.name or ("Computer "..d.id))
   -- If an older build linked this device but left its wallet behind, migrate it once.
   if (tonumber(d.wallet) or 0)>0 then addLegacyWallet(d,a) end
