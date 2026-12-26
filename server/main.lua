@@ -477,7 +477,7 @@ while true do
   elseif action=="apps" then screen="apps"
   elseif action=="messages" then screen="messages"
   elseif action=="economy" then screen="economy"; page=1
-  elseif action=="cdi" then db.bank.cdiRate=math.max(0,math.min(100,tonumber(UI.ask("Annual CDI rate (%)",db.bank.cdiRate)) or db.bank.cdiRate)); save()
+  elseif action=="cdi" then BankService.accounts(db,os.epoch("utc")); db.bank.cdiRate=math.max(0,math.min(100,tonumber(UI.ask("Annual CDI rate (%)",db.bank.cdiRate)) or db.bank.cdiRate)); save()
   elseif type(action)=="string" and action:match("^bankacc:") then selectedAccount=action:sub(9); screen="bankaccount"
   elseif type(action)=="string" and action:match("^wallet:") then selected=tonumber(action:sub(8)); screen="walletplayer"
   elseif action=="clearmessages" then db.ownerMessages={}; save()
