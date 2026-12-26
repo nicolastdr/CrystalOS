@@ -367,8 +367,8 @@ local function notesApp()
    for _,tag in ipairs(note.tags) do
     local color=tag.color or colors.lightBlue
     local label=tag.name or "Tag"
-    buttons[#buttons+1]=UI.button(tag.x,tag.y,tag.w or 14,label,"tag:"..tag.id,selected==tag.id and colors.yellow or color,2)
-    if tag.subtitle and tag.subtitle~="" then UI.label(tag.x,tag.y+2,tag.subtitle,colors.lightGray) end
+    buttons[#buttons+1]=UI.button(tag.x,tag.y,tag.w or 14,label,"tag:"..tag.id,selected==tag.id and colors.yellow or color,1)
+    if tag.subtitle and tag.subtitle~="" then UI.label(tag.x,tag.y+1,tag.subtitle,colors.lightGray) end
    end
    UI.label(2,4,messageText,colors.cyan)
    if connect then UI.label(2,5,"CONNECT: select two tags",colors.yellow)
@@ -389,7 +389,7 @@ local function notesApp()
      local name=keyboard("Tag name","New tag")
      if name and name~="" then
       local subtitle=keyboard("Subtitle (optional)","")
-      local palette={colors.pink,colors.lightBlue,colors.lightPurple,colors.lightGray,colors.lime,colors.yellow,colors.orange,colors.cyan,colors.magenta}
+      local palette={colors.pink,colors.lightBlue,colors.lightGray,colors.lime,colors.yellow,colors.orange,colors.cyan,colors.magenta}
       local color=palette[math.random(1,#palette)]
       local tagW=math.max(10,math.min(16,#name+4))
       local nx=math.max(2,math.floor((w-tagW)/2))
