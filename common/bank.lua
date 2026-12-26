@@ -70,8 +70,11 @@ local function savings(UI,Net,state,eventName,account,keyboard)
   if #active==0 then UI.label(2,7,"No savings goals yet.",colors.orange) end
   for i=(page-1)*per+1,math.min(#active,page*per) do
    local s=active[i]; local y=6+((i-1)%per)*3
-   UI.label(2,y,tostring(s.name).."  $"..string.format("%.2f",tonumber(s.balance) or 0),colors.white)
-   UI.label(2,y+1,"Matures: "..savingDate(s.maturityAt).." | "..string.format("%.2f",tonumber(s.annualRate) or 0).."% CDI",colors.lightGray)
+   local total=tonumber(s.balance) or 0
+   local principal=tonumber(s.principal) or 0
+   UI.label(2,y,tostring(s.name).."  TOTAL $"..string.format("%.2f",total),colors.white)
+   UI.label(2,y+1,"Invested $"..string.format("%.2f",principal).." | Earned $"..string.format("%.2f",math.max(0,total-principal)),colors.lightGray)
+   UI.label(2,y+2,"Matures: "..savingDate(s.maturityAt).." | "..string.format("%.2f",tonumber(s.annualRate) or 0).."% CDI",colors.lightGray)
    local matured=os.epoch("utc")>=tonumber(s.maturityAt or 0)
    buttons[#buttons+1]=UI.button(math.max(2,w-14),y,12,matured and "REDEEM" or "LOCKED",matured and ("redeem:"..s.id) or "locked",matured and colors.green or colors.gray,1)
   end
