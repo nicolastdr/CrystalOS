@@ -346,6 +346,8 @@ local function appDrawer()
    if state.approved and not state.blocked then Market.run(UI,Net,state) else waitBack("MARKET LOCKED",{"Connect and authorize this computer first."}) end
   elseif a=="social" then
    if state.approved and not state.blocked then Social.run(UI,Net,state,false) else waitBack("SOCIAL LOCKED",{"Connect and authorize this computer first."}) end
+  elseif a=="bank" then
+   if state.approved and not state.blocked then Bank.run(UI,Net,state,"crystal_app_message") else waitBack("BANK LOCKED",{"Connect and authorize this computer first."}) end
   elseif a=="store" then
    local catalog,err=requestCatalog()
    if not catalog then waitBack("STORE UNAVAILABLE",{tostring(err)})
