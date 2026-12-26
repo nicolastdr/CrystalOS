@@ -1,4 +1,4 @@
--- Crystal OS installer and updater 0.9.43
+-- Crystal OS installer and updater 0.9.44
 local VERSION="0.9.44"
 local BASE="https://raw.githubusercontent.com/nicolastdr/CrystalOS/main/"
 local ROOT="/CrystalOS"
