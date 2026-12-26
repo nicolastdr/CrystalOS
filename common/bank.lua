@@ -74,7 +74,7 @@ local function savings(UI,Net,state,eventName,account,keyboard)
    local principal=tonumber(s.principal) or 0
    UI.label(2,y,tostring(s.name).."  TOTAL $"..string.format("%.2f",total),colors.white)
    UI.label(2,y+1,"Invested $"..string.format("%.2f",principal).." | Earned $"..string.format("%.2f",math.max(0,total-principal)),colors.lightGray)
-   UI.label(2,y+2,"Matures: "..savingDate(s.maturityAt).." | "..string.format("%.2f",tonumber(s.annualRate) or 0).."% CDI",colors.lightGray)
+   UI.label(2,y+2,"Matures: "..savingDate(s.maturityAt).." | 100% CDI ("..string.format("%.2f",tonumber(s.annualRate) or 0).."% a.a.)",colors.lightGray)
    local matured=os.epoch("utc")>=tonumber(s.maturityAt or 0)
    buttons[#buttons+1]=UI.button(math.max(2,w-14),y,12,matured and "REDEEM" or "LOCKED",matured and ("redeem:"..s.id) or "locked",matured and colors.green or colors.gray,1)
   end
@@ -105,7 +105,7 @@ function M.run(UI,Net,state,eventName,keyboard)
   local w,h=UI.frame("CRYSTAL BANK",tostring(account.name).." | "..tostring(account.id))
   UI.label(2,4,"AVAILABLE BALANCE",colors.cyan)
   UI.label(2,6,"$ "..string.format("%.2f",tonumber(account.balance) or 0),colors.lime)
-  UI.label(2,8,"CDI REFERENCE: "..string.format("%.2f",tonumber(status.cdiRate) or 10.65).."% per year",colors.lightGray)
+  UI.label(2,8,"RETURN: 100% CDI | RATE "..string.format("%.2f",tonumber(status.cdiRate) or 10.65).."% a.a.",colors.lightGray)
   local active=0
   for _,s in ipairs(account.savings or {}) do if not s.redeemed then active=active+1 end end
   UI.label(2,10,"Locked savings goals: "..active,colors.white)
