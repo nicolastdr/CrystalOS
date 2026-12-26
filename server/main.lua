@@ -376,8 +376,8 @@ local function draw()
   end
   buttons[#buttons+1]=UI.button(2,h-3,10,"PREV","prev",colors.gray,1)
   buttons[#buttons+1]=UI.button(14,h-3,10,"NEXT","next",colors.gray,1)
-  buttons[#buttons+1]=UI.button(27,h-3,12,"CDI RATE","cdi",colors.yellow,1)
-  buttons[#buttons+1]=UI.button(math.max(2,w-13),h-3,12,"BACK","back",colors.gray,1)
+  buttons[#buttons+1]=UI.button(26,h-3,10,"CDI RATE","cdi",colors.yellow,1)
+  buttons[#buttons+1]=UI.button(math.max(39,w-12),h-3,10,"BACK","back",colors.gray,1)
  elseif screen=="bankaccount" then
   local a=db.bank.accounts[tostring(selectedAccount or "")]
   if not a then screen="economy"; return draw() end
@@ -389,11 +389,11 @@ local function draw()
    if y<h-7 then UI.label(3,y,tostring(name).."  #"..tostring(id),colors.lightGray); y=y+1 end
   end
   UI.label(2,math.min(h-6,y+1),"SAVINGS GOALS: "..tostring(#(a.savings or {})),colors.lightGray)
-  buttons[#buttons+1]=UI.button(2,h-3,16,"DEPOSIT CASH","bankcashin",colors.green,1)
-  buttons[#buttons+1]=UI.button(19,h-3,16,"GRANT MONEY","bankgrant",colors.blue,1)
-  buttons[#buttons+1]=UI.button(36,h-3,16,"WITHDRAW","bankcashout",colors.red,1)
-  buttons[#buttons+1]=UI.button(53,h-3,16,"SET BALANCE","bankwalletset",colors.orange,1)
-  buttons[#buttons+1]=UI.button(math.max(2,w-13),h-3,12,"BACK","back",colors.gray,1)
+  buttons[#buttons+1]=UI.button(2,h-5,16,"DEPOSIT CASH","bankcashin",colors.green,1)
+  buttons[#buttons+1]=UI.button(19,h-5,16,"GRANT MONEY","bankgrant",colors.blue,1)
+  buttons[#buttons+1]=UI.button(2,h-3,16,"WITHDRAW","bankcashout",colors.red,1)
+  buttons[#buttons+1]=UI.button(19,h-3,16,"SET BALANCE","bankwalletset",colors.orange,1)
+  buttons[#buttons+1]=UI.button(math.max(39,w-12),h-3,10,"BACK","back",colors.gray,1)
  elseif screen=="walletplayer" then
   local d=selectedDevice()
   if not d then screen="economy"; return draw() end
