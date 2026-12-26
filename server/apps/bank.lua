@@ -66,6 +66,8 @@ function B.accountFor(db,d)
  if a then
   a.devices=a.devices or {}
   a.devices[tostring(d.id)]=tostring(d.name or ("Computer "..d.id))
+  -- If an older build linked this device but left its wallet behind, migrate it once.
+  if (tonumber(d.wallet) or 0)>0 then addLegacyWallet(d,a) end
  end
  return a
 end
