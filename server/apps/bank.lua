@@ -32,10 +32,12 @@ local function attach(d,a)
  a.devices[tostring(d.id)]=tostring(d.name or ("Computer "..d.id))
  addLegacyWallet(d,a)
 end
-local function accrue(account,now)
- local daily=(1+(math.max(0,tonumber(account.annualRate) or 0)/100))^(1/252)-1
+local function accrue(account,now,cdiRate)
  for _,s in ipairs(account.savings or {}) do
   if not s.redeemed then
+   local rate=math.max(0,tonumber(cdiRate) or tonumber(s.annualRate) or 10.65)
+   local daily=(1+rate/100)^(1/252)-1
+   s.annualRate=rate
    local endAt=math.min(now,tonumber(s.maturityAt) or now)
    local cursor=math.floor((tonumber(s.lastAccruedAt) or s.createdAt or now)/DAY)*DAY+DAY
    while cursor<=endAt do
@@ -81,7 +83,7 @@ function B.accounts(db,now)
  ensure(db)
  local out={}
  for _,a in pairs(db.bank.accounts) do
-  accrue(a,now or os.epoch("utc"))
+  accrue(a,now or os.epoch("utc"),db.bank.cdiRate)
   out[#out+1]=cleanAccount(a)
  end
  table.sort(out,function(x,y) return tostring(x.id)<tostring(y.id) end)
@@ -100,7 +102,7 @@ function B.handle(db,deviceId,kind,data,ctx)
  local account=B.accountFor(db,d)
  if kind=="bank_status" then
   if account then
-   accrue(account,now); ctx.save()
+   accrue(account,now,db.bank.cdiRate); ctx.save()
    reply(true,"Account loaded.",{account=cleanAccount(account),cdiRate=db.bank.cdiRate})
   else
    -- Ignore old local bank flags. An unlinked legacy device may always create or link an account.
@@ -123,7 +125,7 @@ function B.handle(db,deviceId,kind,data,ctx)
   local password=tostring(data.password or "")
   local target=findAccount(db,id)
   if not target or target.password~=password then reply(false,"Account number or password is incorrect."); return end
-  attach(d,target); accrue(target,now); ctx.save()
+  attach(d,target); accrue(target,now,db.bank.cdiRate); ctx.save()
   reply(true,"Computer linked to the account.",{account=cleanAccount(target),cdiRate=db.bank.cdiRate})
  elseif kind=="bank_saving_create" then
   if not account then reply(false,"Create or link an account first."); return end
@@ -141,7 +143,7 @@ function B.handle(db,deviceId,kind,data,ctx)
   local target=tonumber(data.id); local saving
   for _,s in ipairs(account.savings or {}) do if s.id==target and not s.redeemed then saving=s; break end end
   if not saving then reply(false,"Savings goal not found."); return end
-  accrue(account,now)
+  accrue(account,now,db.bank.cdiRate)
   if now<(tonumber(saving.maturityAt) or now) then reply(false,"This savings goal is locked until its maturity date."); return end
   saving.redeemed=true
   account.balance=(tonumber(account.balance) or 0)+(tonumber(saving.balance) or 0)
