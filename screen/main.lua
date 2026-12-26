@@ -339,6 +339,8 @@ local function notesApp()
  end
  local function drawMap(note)
   note.tags=note.tags or {}; note.links=note.links or {}
+  local nextTagId=1
+  for _,tag in ipairs(note.tags) do nextTagId=math.max(nextTagId,(tonumber(tag.id) or 0)+1) end
   local connect=false; local moving=nil; local selected=nil; local messageText="Tap a tag to select it."
   while true do
    local w,h=UI.frame(note.title,"MIND MAP")
@@ -371,12 +373,13 @@ local function notesApp()
    UI.label(2,4,messageText,colors.cyan)
    if connect then UI.label(2,5,"CONNECT: select two tags",colors.yellow)
    elseif moving then UI.label(2,5,"MOVE: tap a destination on the canvas",colors.orange) end
-   local by=h-3
-   buttons[#buttons+1]=UI.button(2,by,9,"ADD TAG","add",colors.green,1)
-   buttons[#buttons+1]=UI.button(12,by,10,connect and "CANCEL LINK" or "CONNECT","connect",connect and colors.orange or colors.teal,1)
-   buttons[#buttons+1]=UI.button(23,by,8,"MOVE","move",colors.purple,1)
-   buttons[#buttons+1]=UI.button(32,by,9,"DELETE","delete",colors.red,1)
-   buttons[#buttons+1]=UI.button(math.max(2,w-12),by,10,"DONE","done",colors.gray,1)
+   local by=h-4
+   local bw=math.max(7,math.floor((w-6)/3))
+   buttons[#buttons+1]=UI.button(2,by,bw,"ADD TAG","add",colors.green,1)
+   buttons[#buttons+1]=UI.button(3+bw,by,bw,connect and "CANCEL" or "CONNECT","connect",connect and colors.orange or colors.teal,1)
+   buttons[#buttons+1]=UI.button(4+2*bw,by,bw,"MOVE","move",colors.purple,1)
+   buttons[#buttons+1]=UI.button(2,h-2,10,"DELETE","delete",colors.red,1)
+   buttons[#buttons+1]=UI.button(math.max(13,w-11),h-2,10,"DONE","done",colors.gray,1)
    local e,a,b,c=os.pullEvent()
    if e=="monitor_touch" or e=="mouse_click" then
     local x,y=b,c
@@ -390,11 +393,11 @@ local function notesApp()
       local color=palette[math.random(1,#palette)]
       local tagW=math.max(10,math.min(16,#name+4))
       local nx=math.max(2,math.floor((w-tagW)/2))
-      local ny=math.max(7,math.min(h-8,7+#note.tags*3))
-      note.tags[#note.tags+1]={id=#note.tags+1,name=name,subtitle=subtitle or "",x=nx,y=ny,w=tagW,color=color}
+      local ny=math.max(7,math.min(h-9,7+(#note.tags%math.max(1,math.floor((h-17)/3)))*3))
+      note.tags[#note.tags+1]={id=nextTagId,name=name,subtitle=subtitle or "",x=nx,y=ny,w=tagW,color=color}; nextTagId=nextTagId+1
       persist(); messageText="Tag added."
      end
-    elseif action=="connect" then connect=not connect; moving=nil; selected=nil; messageText=connect and "Select the first tag, then the second." or "Connection mode cancelled."
+    elseif action=="connect" then connect=not connect; moving=nil; selected=nil; note.pendingLink=nil; messageText=connect and "Select the first tag, then the second." or "Connection mode cancelled."
     elseif action=="move" then
      if selected then moving=selected; connect=false; messageText="Tap the new position for the selected tag."
      else messageText="Select a tag first, then press MOVE." end
@@ -433,21 +436,26 @@ local function notesApp()
    end
   end
  end
+ local page=1
  while true do
   local w,h=UI.frame("NOTES","PERSONAL")
   local buttons={}
   UI.label(2,4,"Your notes are saved as separate cards.",colors.cyan)
-  local per=math.max(1,math.min(6,math.floor((h-10)/2)))
-  local pages=math.max(1,math.ceil(#db.notes/per))
-  local page=1
-  for i=1,math.min(#db.notes,per) do
-   local note=db.notes[i]; local y=6+(i-1)*2
+  local per=math.max(1,math.min(6,math.floor((h-12)/2)))
+  local pages=math.max(1,math.ceil(#db.notes/per)); page=math.max(1,math.min(page,pages))
+  for i=(page-1)*per+1,math.min(#db.notes,page*per) do
+   local note=db.notes[i]; local y=6+((i-1)%per)*2
    local kind=note.kind=="map" and "MIND MAP" or "TEXT"
    buttons[#buttons+1]=UI.button(2,y,math.max(12,w-18),note.title.."  ["..kind.."]","open:"..note.id,colors.blue,1)
   end
+  UI.label(2,h-4,"PAGE "..page.."/"..pages.." | NOTES "..#db.notes,colors.lightGray)
   buttons[#buttons+1]=UI.button(math.max(2,w-12),4,10,"+ NEW","+new",colors.green,1)
-  buttons[#buttons+1]=UI.button(2,h-2,10,"BACK","back",colors.gray,1)
+  buttons[#buttons+1]=UI.button(2,h-2,8,"BACK","back",colors.gray,1)
+  buttons[#buttons+1]=UI.button(math.max(11,w-18),h-2,7,"PREV","prev",colors.gray,1)
+  buttons[#buttons+1]=UI.button(math.max(19,w-9),h-2,7,"NEXT","next",colors.gray,1)
   local a=UI.click(buttons)
+  if a=="prev" then page=math.max(1,page-1)
+  elseif a=="next" then page=math.min(pages,page+1)
   if a=="back" then return
   elseif a=="+new" then
    local title=keyboard("Note title","New note")
