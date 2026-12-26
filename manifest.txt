@@ -1,4 +1,4 @@
-0.9.43
+0.9.44
 screen/main.lua
 screen/market.lua
 common/graphics.lua
@@ -7,6 +7,7 @@ common/utilities.lua
 common/audio.lua
 common/storage.lua
 common/network.lua
+common/bank.lua
 common/social.lua
 client/runtime.lua
 client/main.lua
@@ -18,5 +19,6 @@ apps/catalog.lua
 mobile/main.lua
 server/apps/chat.lua
 server/apps/social.lua
+server/apps/bank.lua
 app_repository/chat/main.lua
 app_repository/chat/app.dat
