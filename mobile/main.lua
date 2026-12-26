@@ -95,7 +95,8 @@ local function apps()
   y=y+2
   if y>h-4 then break end
  end
- buttons[#buttons+1]=UI.button(2,h-2,12,"BACK","back",colors.gray,1)
+ buttons[#buttons+1]=UI.button(2,h-2,12,"BANK","bank",colors.yellow,1)
+ buttons[#buttons+1]=UI.button(15,h-2,12,"BACK","back",colors.gray,1)
  local action=UI.click(buttons)
  if action=="bank" then
   if state.approved and not state.blocked then Bank.run(UI,Net,state,"crystal_app_message") else waitAction("BANK LOCKED","SERVER",{"This phone needs server authorization."},{UI.button(2,h-2,12,"BACK","back",colors.gray,1)}) end
