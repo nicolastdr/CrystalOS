@@ -3,6 +3,7 @@ pcall(function() dofile("/CrystalOS/common/audio.lua").system("boot") end)
 local Store=dofile("/CrystalOS/common/storage.lua")
 local Net=dofile("/CrystalOS/common/network.lua")
 local Social=dofile("/CrystalOS/common/social.lua")
+local Bank=dofile("/CrystalOS/common/bank.lua")
 local profile=Store.load("/CrystalOS/profile.dat",{role="mobile",version="0.6.0"})
 local state=Store.load("/CrystalOS/client.dat",{name=os.getComputerLabel() or ("Phone "..os.getComputerID()),serverId=nil,approved=false,credits=0,blocked=true})
 local modem=Net.open()
@@ -47,7 +48,7 @@ local function netLoop()
       state.blocked=msg.data.blocked==true or not approved or credits<=0
       lastStatus=os.clock(); save()
      end
-    elseif msg.kind=="chat_history" or msg.kind=="chat_message" or msg.kind=="chat_groups" or msg.kind=="chat_contacts" or msg.kind=="chat_error" or msg.kind=="chat_ack" or msg.kind=="social_reply" then
+    elseif msg.kind=="chat_history" or msg.kind=="chat_message" or msg.kind=="chat_groups" or msg.kind=="chat_contacts" or msg.kind=="chat_error" or msg.kind=="chat_ack" or msg.kind=="social_reply" or msg.kind=="bank_reply" then
      os.queueEvent("crystal_app_message",msg.kind,msg.data or {})
     end
    end
@@ -96,7 +97,9 @@ local function apps()
  end
  buttons[#buttons+1]=UI.button(2,h-2,12,"BACK","back",colors.gray,1)
  local action=UI.click(buttons)
- if type(action)=="string" and action:match("^open:") then
+ if action=="bank" then
+  if state.approved and not state.blocked then Bank.run(UI,Net,state,"crystal_app_message") else waitAction("BANK LOCKED","SERVER",{"This phone needs server authorization."},{UI.button(2,h-2,12,"BACK","back",colors.gray,1)}) end
+ elseif type(action)=="string" and action:match("^open:") then
   local id=action:sub(6); local base=fs.combine(INSTALLED,id)
   local f=fs.open(base.."/main.lua","r")
   if f then
