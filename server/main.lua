@@ -474,8 +474,8 @@ while true do
   elseif action=="apps" then screen="apps"
   elseif action=="messages" then screen="messages"
   elseif action=="economy" then screen="economy"; page=1
-  elseif action=="cdi" then db.bank.cdiRate=math.max(0,tonumber(UI.ask("Annual CDI rate (%)",db.bank.cdiRate)) or db.bank.cdiRate); save()
-  elseif type(action)=="string" and action:match("^bankacc:") then selectedAccount=action:sub(8); screen="bankaccount"
+  elseif action=="cdi" then db.bank.cdiRate=math.max(0,math.min(100,tonumber(UI.ask("Annual CDI rate (%)",db.bank.cdiRate)) or db.bank.cdiRate)); save()
+  elseif type(action)=="string" and action:match("^bankacc:") then selectedAccount=action:sub(9); screen="bankaccount"
   elseif type(action)=="string" and action:match("^wallet:") then selected=tonumber(action:sub(8)); screen="walletplayer"
   elseif action=="clearmessages" then db.ownerMessages={}; save()
   elseif type(action)=="string" and action:match("^reply:") then
@@ -511,9 +511,9 @@ while true do
     local amount=tonumber(UI.ask("Amount",10))
     if amount and amount>0 and amount<=100000000 then
      if action=="bankcashin" then
-      amount=math.min(amount,100000000-db.economy.vault)
-      db.economy.vault=db.economy.vault+amount; a.balance=(tonumber(a.balance) or 0)+amount
-      economyLog("cash deposit",a.name,"VAULT",amount,"Physical cash received and secured")
+      amount=math.max(0,math.min(amount,100000000-db.economy.vault))
+      if amount>0 then db.economy.vault=db.economy.vault+amount; a.balance=(tonumber(a.balance) or 0)+amount
+       economyLog("cash deposit",a.name,"VAULT",amount,"Physical cash received and secured") end
      elseif action=="bankgrant" then a.balance=(tonumber(a.balance) or 0)+amount; economyLog("grant","SERVER",a.name,amount,"Administrator grant")
      elseif action=="bankcashout" then amount=math.min(amount,tonumber(a.balance) or 0,db.economy.vault); a.balance=(tonumber(a.balance) or 0)-amount; db.economy.vault=db.economy.vault-amount; economyLog("cash withdrawal",a.name,"VAULT",amount,"Physical cash paid out")
      else a.balance=amount; economyLog("balance set","SERVER",a.name,amount,"Administrator set balance") end
