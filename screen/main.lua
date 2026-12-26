@@ -456,7 +456,7 @@ local function notesApp()
   local a=UI.click(buttons)
   if a=="prev" then page=math.max(1,page-1)
   elseif a=="next" then page=math.min(pages,page+1)
-  if a=="back" then return
+  elseif a=="back" then return
   elseif a=="+new" then
    local title=keyboard("Note title","New note")
    if title and title~="" then
