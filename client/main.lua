@@ -11,6 +11,7 @@ state.credits=tonumber(state.credits) or 0
 local modem=Net.open()
 local Runtime=dofile("/CrystalOS/client/runtime.lua")
 local Market=dofile("/CrystalOS/client/market.lua")
+local Bank=dofile("/CrystalOS/common/bank.lua")
 local Social=dofile("/CrystalOS/common/social.lua")
 local INSTALLED="/CrystalOS/installed_apps"
 fs.makeDir(INSTALLED)
@@ -49,7 +50,7 @@ local function watchdog()
    local id,msg=a,b
    if type(msg)=="table" and msg.channel==Net.channel then
     if msg.kind=="status" and type(msg.data)=="table" then applyStatus(id,msg.data)
-    elseif msg.kind=="chat_history" or msg.kind=="chat_message" or msg.kind=="chat_groups" or msg.kind=="chat_contacts" or msg.kind=="chat_error" or msg.kind=="chat_ack" or msg.kind=="store_reply" or msg.kind=="app_catalog" or msg.kind=="app_error" or msg.kind=="market_reply" or msg.kind=="social_reply" then os.queueEvent("crystal_app_message",msg.kind,msg.data or {}) end
+    elseif msg.kind=="chat_history" or msg.kind=="chat_message" or msg.kind=="chat_groups" or msg.kind=="chat_contacts" or msg.kind=="chat_error" or msg.kind=="chat_ack" or msg.kind=="store_reply" or msg.kind=="app_catalog" or msg.kind=="app_error" or msg.kind=="market_reply" or msg.kind=="social_reply" or msg.kind=="bank_reply" then os.queueEvent("crystal_app_message",msg.kind,msg.data or {}) end
    end
   elseif e=="timer" and a==timer then
    if os.clock()-lastHello>=1 then
@@ -337,6 +338,7 @@ local function appDrawer()
   buttons[#buttons+1]=UI.button(2,h-2,14,"APP STORE","store",colors.purple,2)
   buttons[#buttons+1]=UI.button(18,h-2,12,"MARKET","market",colors.green,2)
   buttons[#buttons+1]=UI.button(32,h-2,12,"SOCIAL","social",colors.pink,2)
+  buttons[#buttons+1]=UI.button(2,h-4,12,"BANK","bank",colors.yellow,2)
   buttons[#buttons+1]=UI.button(math.max(45,w-12),h-2,10,"BACK","back",colors.gray,2)
   local a=UI.click(buttons)
   if a=="back" then return
